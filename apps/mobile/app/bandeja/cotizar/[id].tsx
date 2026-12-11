@@ -3,6 +3,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MessageSquare } from 'lucide-react-native';
 import { AppBar, BottomBar, Button, Chip, Note, Screen, TextField } from '@/components/ui';
+import { AyudaCotizar } from '@/components/prestador/AyudaCotizar';
+import { useEstadoIA } from '@/features/ia/ia';
 import { diaRelativo, hora, isoEnDias, primerNombre } from '@/features/cliente/formato';
 import { opcionesDeHora, textoFranjas, vencida, type Bloqueo, type Entrada } from '@/features/prestador/bandeja';
 import { supabase } from '@/lib/supabase';
@@ -10,6 +12,7 @@ import { colors } from '@/theme/colors';
 
 // B5 · Aceptar y cotizar. Precio (de inicio, el de su perfil), hora de llegada dentro de lo que
 // pidió el cliente y un mensaje opcional. La base valida todo en cotizar_solicitud().
+// Sprint 5B: "Ayuda para cotizar" (IA) prepara resumen, materiales, preguntas y un borrador del mensaje.
 export default function Cotizar() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [e, setE] = useState<Entrada | null | undefined>(undefined);
@@ -20,6 +23,7 @@ export default function Cotizar() {
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [bloqueos, setBloqueos] = useState<Bloqueo[]>([]);
+  const estadoIA = useEstadoIA();
 
   useEffect(() => {
     supabase.rpc('mis_bloqueos', { p_desde: isoEnDias(0), p_hasta: isoEnDias(31) }).then(({ data }) => setBloqueos(data ?? []));
@@ -88,6 +92,8 @@ export default function Cotizar() {
           <Text className="font-sans text-sm text-muted-foreground">No quedan horas libres en lo que pidió (ya pasaron o las marcaste como no disponibles). Rechaza la solicitud o escríbele en el mensaje.</Text>
         )}
       </View>
+
+      <AyudaCotizar estado={estadoIA} requestId={e.id} cliente={nombre} mensaje={mensaje} onMensaje={setMensaje} />
 
       <TextField label={`Mensaje para ${nombre} (opcional)`} value={mensaje} onChangeText={setMensaje} multiline maxLength={500}
         placeholder="Llevo multímetro. Si es el centro de carga, te doy cotización ahí mismo." testID="mensaje" />

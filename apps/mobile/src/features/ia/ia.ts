@@ -87,3 +87,21 @@ export async function pedirSugerencias(entrada: {
   if (r.data) return r.data;
   return { error: r.status === 400 ? 'Escribe un poco más sobre el problema o agrega una foto.' : r.error };
 }
+
+// ---------------------------------------------------------------------------
+// B5 · Ayuda para cotizar (Sprint 5B)
+// ---------------------------------------------------------------------------
+export type AyudaCotizar = {
+  resumen: string[];
+  materiales: string[];
+  preguntas: string[];
+  mensaje: string;
+  aviso_seguridad: string | null;
+};
+
+/** La API lee la solicitud y sus fotos; aquí solo se manda cuál. Nunca regresa un precio. */
+export async function pedirAyudaCotizar(requestId: string): Promise<{ ayuda: AyudaCotizar; modo: 'real' | 'demo' } | { error: string }> {
+  const r = await llamarApi<{ ayuda: AyudaCotizar; modo: 'real' | 'demo' }>('/ia/ayuda-cotizar', { body: { requestId }, timeoutMs: 40_000 });
+  if (r.data) return r.data;
+  return { error: r.status === 409 ? 'Esta solicitud ya no está esperando respuesta.' : r.error };
+}

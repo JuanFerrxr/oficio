@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { MapPin, Pause, Play, X } from 'lucide-react-native';
+import { EyeOff, MapPin, Pause, Play, ShieldCheck, X } from 'lucide-react-native';
 import { Avatar } from '@/components/ui';
 import { FotoAmpliada } from '@/components/FotoAmpliada';
 import { Reproductor } from '@/components/solicitud/MediosSolicitud';
@@ -37,8 +37,10 @@ export function ConversationRow({ c, linea, onPress }: { c: Conversacion; linea:
 
 /** Un mensaje en la conversación: burbuja de texto o adjunto */
 export function MensajeChat({ m, mio, visto }: { m: Mensaje; mio: boolean; visto?: string | null }) {
+  // Sprint 5B · oculto por la moderación: solo lo ve quien lo mandó, atenuado y con aviso
+  const oculto = !!m.oculto_at;
   return (
-    <View className={`max-w-[82%] gap-1 ${mio ? 'self-end items-end' : 'self-start items-start'}`} testID={`mensaje-${m.type}`}>
+    <View className={`max-w-[82%] gap-1 ${mio ? 'self-end items-end' : 'self-start items-start'} ${oculto ? 'opacity-50' : ''}`} testID={`mensaje-${m.type}`}>
       {m.type === 'text' ? (
         <View className={`rounded-2xl px-3.5 py-2.5 ${mio ? 'rounded-br-md bg-primary' : 'rounded-bl-md border border-border bg-card'}`}>
           <Text className={`font-sans text-base ${mio ? 'text-primary-foreground' : 'text-foreground'}`}>{m.body}</Text>
@@ -47,6 +49,18 @@ export function MensajeChat({ m, mio, visto }: { m: Mensaje; mio: boolean; visto
         : m.type === 'video' ? <VideoMsg ruta={m.media_url!} segundos={m.duration_s} />
         : m.type === 'audio' ? <NotaDeVoz ruta={m.media_url!} segundos={m.duration_s} mio={mio} />
         : <Ubicacion lat={m.lat!} lng={m.lng!} direccion={m.body} mio={mio} />}
+      {m.datos_ocultos ? (
+        <View className="flex-row items-center gap-1" testID="datos-ocultos">
+          <ShieldCheck size={12} color={colors.mutedForeground} />
+          <Text className="font-sans text-[11px] text-muted-foreground">Teléfonos y correos se comparten al confirmar la cita</Text>
+        </View>
+      ) : null}
+      {oculto ? (
+        <View className="flex-row items-center gap-1" testID="mensaje-oculto">
+          <EyeOff size={12} color={colors.danger} />
+          <Text className="font-sans-semibold text-[11px] text-danger">Oculto mientras lo revisamos · solo tú lo ves</Text>
+        </View>
+      ) : null}
       <Text className="font-sans text-[11px] text-muted-foreground">{[horaLista(m.created_at).includes(':') ? horaLista(m.created_at) : null, visto ? `Visto ${visto}` : null].filter(Boolean).join(' · ') || ' '}</Text>
     </View>
   );

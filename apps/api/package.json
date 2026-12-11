@@ -16,7 +16,8 @@
     "respuestas": "tsx --env-file=.env scripts/respuestas.ts",
     "seguimiento": "tsx --env-file=.env scripts/seguimiento.ts",
     "chat": "tsx --env-file=.env scripts/chat.ts",
-    "ia": "tsx --env-file=.env scripts/ia.ts"
+    "ia": "tsx --env-file=.env scripts/ia.ts",
+    "moderacion": "tsx --env-file=.env scripts/moderacion.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",

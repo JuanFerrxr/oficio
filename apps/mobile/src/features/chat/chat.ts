@@ -18,6 +18,21 @@ export type ChatInfo = {
   destino: { lat: number; lng: number; direccion: string } | null;
 };
 
+/**
+ * Sprint 5B · ¿El texto trae un teléfono, correo o enlace de WhatsApp/Telegram? Antes de que el
+ * cliente confirme, la base los tapa al guardar el mensaje; aquí solo se avisa mientras se escribe.
+ * Las mismas reglas que ocultar_datos_contacto() en la base.
+ */
+const CONTACTO = [
+  /[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i,
+  /[\w.-]+\s*(arroba|\(at\))\s*[\w-]+\s*(punto|\.)\s*(com|mx|net|org)/i,
+  /(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|t\.me)\//i,
+  /\+?\d([\s.()-]{0,2}\d){9,14}/,
+];
+export const pareceDatoDeContacto = (t: string) => CONTACTO.some((r) => r.test(t));
+/** Antes de confirmar la cita se tapan teléfonos y correos */
+export const seTapanDatos = (status: string | undefined) => status === 'pending' || status === 'accepted';
+
 /** "0:18" */
 export const duracion = (s: number | null | undefined) => `${Math.floor((s ?? 0) / 60)}:${String((s ?? 0) % 60).padStart(2, '0')}`;
 

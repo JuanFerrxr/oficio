@@ -7,6 +7,8 @@ import { adminClient } from '../supabase.js';
 import { requireUser, type AuthVars } from '../middleware/auth.js';
 import { ErrorIA, aVector, embeber, modoIA } from '../services/ia.js';
 import { sugerirConClaude, sugerirDemo, type ServicioPrestador } from '../services/asistente.js';
+import { ayudaConClaude, ayudaDemo, type EntradaCotizar } from '../services/cotizar.js';
+import { FotoNoRevisable, descargarFoto, type Foto } from '../services/moderacion.js';
 
 // Sprint 5A · Rutas de IA. Todas piden la sesión del usuario (Authorization: Bearer …).
 // Si la IA no está configurada, responden 503 y la app sigue sin ella.
@@ -19,7 +21,7 @@ const errorDe = (c: any, e: unknown) => {
 };
 
 // Límite de usos por persona (lo cuenta la base)
-async function registrarUso(c: any, tipo: 'busqueda' | 'asistente', limite: number) {
+async function registrarUso(c: any, tipo: 'busqueda' | 'asistente' | 'cotizar', limite: number) {
   const { error } = await c.get('db').rpc('ia_registrar_uso', { p_tipo: tipo, p_limite: limite });
   if (!error) return null;
   return c.json({ error: error.message }, error.code === 'P0001' ? 429 : 400);
@@ -129,5 +131,68 @@ ia.post('/asistente-solicitud',
       return c.json({ sugerencia, modo });
     } catch (e) {
       return errorDe(c, e);
+    }
+  });
+
+// ---------------------------------------------------------------------------
+// B5 · Ayuda para cotizar (Sprint 5B)
+// ---------------------------------------------------------------------------
+// Solo el prestador de la solicitud y solo mientras espera respuesta. Las fotos se leen de Storage
+// aquí (la app no tiene que volver a mandarlas). Nunca sugiere precio.
+type EntradaBandeja = {
+  id: string; status: string; cliente: string; categoria: string; servicio: string | null; description: string;
+  urgency: 'urgent' | 'this_week' | 'flexible'; preferred_dates: string[] | null; time_windows: string[] | null;
+  expires_at: string; fotos: string[] | null;
+};
+const FRANJAS: Record<string, string> = { morning: 'en la mañana', afternoon: 'en la tarde', evening: 'en la noche' };
+const cuandoLoQuiere = (e: EntradaBandeja) => {
+  const dias = [...(e.preferred_dates ?? [])].sort().slice(0, 3).map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`);
+  const franjas = (e.time_windows ?? []).map((f) => FRANJAS[f] ?? f);
+  return [dias.join(', '), franjas.join(' o ')].filter(Boolean).join(', ') || null;
+};
+
+ia.post('/ayuda-cotizar',
+  zValidator('json', z.object({ requestId: z.uuid() })),
+  async (c) => {
+    const modo = modoIA().asistente;
+    if (modo === 'apagado') return c.json({ error: 'La ayuda para cotizar no está configurada' }, 503);
+    const { requestId } = c.req.valid('json');
+
+    // bandeja_prestador() solo regresa las solicitudes de quien llama: si no es suya, no la encuentra
+    const { data: bandeja, error } = await c.get('db').rpc('bandeja_prestador');
+    if (error) return c.json({ error: 'No pudimos leer la solicitud' }, 400);
+    const e = ((bandeja ?? []) as EntradaBandeja[]).find((x) => x.id === requestId);
+    if (!e) return c.json({ error: 'Solicitud no encontrada' }, 404);
+    if (e.status !== 'pending' || new Date(e.expires_at).getTime() < Date.now()) {
+      return c.json({ error: 'Esta solicitud ya no está esperando respuesta' }, 409);
+    }
+
+    const limite = await registrarUso(c, 'cotizar', env.IA_LIMITE_COTIZAR);
+    if (limite) return limite;
+
+    try {
+      const fotos: Foto[] = [];
+      if (modo === 'real') {
+        for (const ruta of (e.fotos ?? []).slice(0, 3)) {
+          try { fotos.push(await descargarFoto('request-media', ruta)); } catch (err) {
+            if (!(err instanceof FotoNoRevisable)) console.error('IA · no se pudo leer una foto de la solicitud:', (err as Error).message);
+          }
+        }
+      }
+      const { data: yo } = await c.get('db').from('profiles').select('full_name').eq('id', c.get('user').id).maybeSingle();
+      const entrada: EntradaCotizar = {
+        cliente: e.cliente.split(' ')[0],
+        prestador: (yo?.full_name ?? '').split(' ')[0] || 'el prestador',
+        servicio: e.servicio ?? e.categoria,
+        categoria: e.categoria,
+        descripcion: e.description,
+        urgencia: e.urgency,
+        cuando: cuandoLoQuiere(e),
+        fotos: modo === 'real' ? fotos : (e.fotos ?? []).map(() => ({ data: '', media_type: 'image/jpeg' as const })),
+      };
+      const ayuda = modo === 'real' ? await ayudaConClaude(entrada) : ayudaDemo(entrada);
+      return c.json({ ayuda, modo, fotosRevisadas: modo === 'real' ? fotos.length : 0 });
+    } catch (err) {
+      return errorDe(c, err);
     }
   });

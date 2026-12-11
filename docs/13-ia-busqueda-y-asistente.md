@@ -2,7 +2,7 @@
 
 Primera parte del Sprint 5 (5A). El cliente busca con sus palabras ("la coladera no traga") y la app entiende qué oficio necesita; al pedir un servicio, un asistente revisa la descripción y las fotos y sugiere qué falta. La segunda parte (5B) trae la moderación y la ayuda para cotizar.
 
-[← Chat y notificaciones](12-chat-y-notificaciones.md) · [Inicio](README.md)
+[← Chat y notificaciones](12-chat-y-notificaciones.md) · [Inicio](README.md) · [Moderación y ayuda para cotizar →](14-moderacion-y-ayuda-para-cotizar.md)
 
 ---
 
@@ -133,7 +133,7 @@ En modo demo las respuestas son de ejemplo: buscan palabras sueltas y no "entien
 
 ## Pendiente
 
-- [ ] **5B**: moderación (texto, fotos y datos de contacto en el chat) y ayuda para cotizar del prestador.
+- [x] **5B**: moderación y ayuda para cotizar → [14 · Moderación y ayuda para cotizar](14-moderacion-y-ayuda-para-cotizar.md).
 - [ ] **Calibrar `IA_UMBRAL_BUSQUEDA`** con búsquedas reales.
 - [ ] Usar las búsquedas que no encontraron nada para hacer crecer el diccionario.
 - [ ] Aviso de privacidad: mencionar que las fotos y descripciones se procesan con IA (Sprint 6).

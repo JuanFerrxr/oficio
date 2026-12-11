@@ -33,6 +33,11 @@ const schema = z.object({
   // Usos por persona en 24 horas
   IA_LIMITE_BUSQUEDA: z.coerce.number().int().min(1).default(200),
   IA_LIMITE_ASISTENTE: z.coerce.number().int().min(1).default(30),
+
+  // Sprint 5B · ayuda para cotizar (usos por prestador en 24 h) y moderación
+  IA_LIMITE_COTIZAR: z.coerce.number().int().min(1).default(30),
+  // Cada cuánto se revisa la cola de moderación. 0 = solo con /jobs/moderar (Cloud Scheduler)
+  MODERACION_CADA_MS: z.coerce.number().int().min(0).default(5000),
 });
 
 const parsed = schema.safeParse(process.env);
