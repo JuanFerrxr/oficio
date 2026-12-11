@@ -15,6 +15,8 @@ import { colors } from '@/theme/colors';
 // B4 · Detalle de una solicitud (prestador). Todo lo que mandó el cliente: descripción completa,
 // todas las fotos y el video, días, horario, urgencia y forma de pago; la dirección y el teléfono
 // solo con la cita confirmada. Desde aquí se cotiza, se rechaza o se inicia el trabajo.
+// Sprint 6: iniciar y terminar con el PIN del cliente, cancelar una cita con motivo, ver el pago
+// que registró el cliente y reportar.
 type Evento = { id: number; from_status: string | null; to_status: string; note: string | null; created_at: string };
 
 const BADGE_TONO = { primary: 'primary', warning: 'warning', success: 'success', danger: 'danger' } as const;
@@ -24,17 +26,18 @@ export default function DetalleSolicitud() {
   const [e, setE] = useState<Entrada | null | undefined>(undefined);
   const medios = useMediosSolicitud(id);
   const [eventos, setEventos] = useState<Evento[]>([]);
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [trabajo, setTrabajo] = useState<EstadoTrabajo | null>(null);
 
   const cargar = useCallback(async () => {
-    const [b, ev] = await Promise.all([
+    const [b, ev, t] = await Promise.all([
       supabase.rpc('bandeja_prestador'),
       supabase.from('request_events').select('id, from_status, to_status, note, created_at').eq('request_id', id).order('id'),
+      supabase.rpc('estado_trabajo', { p_request_id: id }),
     ]);
     const x = (b.data ?? []).find((r) => r.id === id) ?? null;
     setE(x);
     setEventos((ev.data ?? []) as Evento[]);
+    setTrabajo((t.data as EstadoTrabajo | null) ?? null);
     // Abrir el detalle cuenta como "la vio"
     // (el .then hace que la llamada salga: las consultas de supabase-js no corren hasta esperarlas)
     if (x && x.status === 'pending' && !x.viewed_at) {
@@ -57,14 +60,7 @@ export default function DetalleSolicitud() {
   const conDatos = e.status === 'scheduled' || e.status === 'in_progress' || e.status === 'completed';
   const cotizacion = eventos.find((x) => x.to_status === 'accepted');
 
-  async function iniciar() {
-    setEnviando(true);
-    setError(null);
-    const { error } = await supabase.rpc('transition_request', { p_request_id: e!.id, p_to: 'in_progress' });
-    setEnviando(false);
-    if (error) setError('No se pudo marcar. Intenta de nuevo.');
-    else cargar();
-  }
+  const pin = (etapa: 'inicio' | 'cierre') => router.push({ pathname: '/bandeja/pin/[id]', params: { id: e!.id, etapa } });
 
   const footer = nueva ? (
     <BottomBar>
@@ -74,7 +70,9 @@ export default function DetalleSolicitud() {
       </View>
     </BottomBar>
   ) : e.status === 'scheduled' ? (
-    <BottomBar><Button onPress={iniciar} loading={enviando}>Iniciar trabajo</Button></BottomBar>
+    <BottomBar helper={`Al llegar, pide a ${nombre} su PIN de inicio.`}><Button onPress={() => pin('inicio')}>Iniciar trabajo</Button></BottomBar>
+  ) : e.status === 'in_progress' ? (
+    <BottomBar helper={`Al terminar, pide a ${nombre} su PIN de cierre.`}><Button onPress={() => pin('cierre')}>Terminar trabajo</Button></BottomBar>
   ) : undefined;
 
   return (
@@ -157,13 +155,20 @@ export default function DetalleSolicitud() {
             {[pesos(e.quoted_price_mxn), e.scheduled_at ? `${diaRelativo(isoDe(e.scheduled_at))} · ${hora(e.scheduled_at)}` : null].filter(Boolean).join(' · ')}
           </Text>
           {cotizacion?.note ? <Fila icono={MessageSquare} texto={`“${cotizacion.note}”`} /> : null}
-          {e.final_price_mxn != null ? <Text className="font-sans text-sm text-muted-foreground">{`Al final cobraste ${pesos(e.final_price_mxn)}`}</Text> : null}
+          {trabajo?.pago_registrado_at ? (
+            <Text className="font-sans-semibold text-sm text-success" testID="pago-registrado">
+              {`${nombre} registró que te pagó ${pesos(trabajo.final_price_mxn)}${trabajo.pago_forma ? ` · ${FORMA[trabajo.pago_forma]}` : ''}`}
+            </Text>
+          ) : e.final_price_mxn != null ? <Text className="font-sans text-sm text-muted-foreground">{`Al final cobraste ${pesos(e.final_price_mxn)}`}</Text>
+            : e.status === 'completed' ? <Text className="font-sans text-sm text-muted-foreground">{`${nombre} todavía no registra su pago.`}</Text> : null}
         </Seccion>
       ) : null}
       {e.status === 'declined' ? (
         <Note tone="warning">{`La rechazaste${motivo(e.decline_reason) ? `: ${motivo(e.decline_reason)!.yo}` : ''}.`}</Note>
       ) : null}
-      {e.status === 'in_progress' ? <Note>{`Cuando termines, ${nombre} lo marca como terminado y puede calificarte.`}</Note> : null}
+      {trabajo?.pin_bloqueado && (e.status === 'scheduled' || e.status === 'in_progress') ? (
+        <Note tone="warning">{`El PIN se bloqueó por intentos incorrectos. ${nombre} puede marcarlo desde su app, o escríbenos.`}</Note>
+      ) : null}
 
       {/* Historial */}
       <Seccion titulo="Historial">
@@ -173,10 +178,20 @@ export default function DetalleSolicitud() {
         {vencida(e) ? <Paso texto="Expiró sin respuesta" cuando={e.expires_at} /> : null}
       </Seccion>
 
-      {error ? <Note tone="error">{error}</Note> : null}
+      {e.status === 'scheduled' || e.status === 'accepted' ? (
+        <Pressable onPress={() => router.push({ pathname: '/bandeja/cancelar/[id]', params: { id: e.id } })} className="items-center py-2" accessibilityRole="button" testID="cancelar-cita">
+          <Text className="font-sans-semibold text-sm text-danger">{e.status === 'scheduled' ? 'Cancelar la cita' : 'Retirar mi cotización'}</Text>
+        </Pressable>
+      ) : null}
+      <Pressable onPress={() => router.push({ pathname: '/reportar', params: { target: e.client_id, request: e.id, nombre } })} className="items-center py-1" accessibilityRole="button" testID="reportar-cliente">
+        <Text className="font-sans text-sm text-muted-foreground">{`Reportar a ${nombre}`}</Text>
+      </Pressable>
     </Screen>
   );
 }
+
+type EstadoTrabajo = { status: string; pin_bloqueado: boolean; pago_registrado_at: string | null; pago_forma: 'cash' | 'card' | 'transfer' | null; final_price_mxn: number | null };
+const FORMA = { cash: 'efectivo', card: 'tarjeta', transfer: 'transferencia' } as const;
 
 function Paso({ texto, cuando }: { texto: string; cuando: string }) {
   return (
@@ -193,8 +208,8 @@ function textoEvento(x: Evento, nombre: string) {
     case 'accepted': return 'Enviaste tu cotización';
     case 'declined': return 'La rechazaste';
     case 'scheduled': return `${nombre} confirmó la cita`;
-    case 'in_progress': return 'Iniciaste el trabajo';
-    case 'completed': return `${nombre} marcó el trabajo como terminado`;
+    case 'in_progress': return x.note === 'con PIN' ? 'Iniciaste el trabajo con el PIN' : x.note === 'lo marcó el cliente' ? `${nombre} marcó que llegaste` : 'Inició el trabajo';
+    case 'completed': return x.note === 'con PIN' ? 'Terminaste el trabajo con el PIN' : x.note?.startsWith('Equipo') ? 'El equipo cerró el trabajo' : `${nombre} marcó el trabajo como terminado`;
     case 'cancelled': return 'Se canceló';
     case 'expired': return 'Expiró sin respuesta';
     default: return x.to_status;

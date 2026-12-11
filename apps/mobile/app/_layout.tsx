@@ -77,9 +77,11 @@ function Navegador({ fuentesListas }: { fuentesListas: boolean }) {
         <Stack.Screen name="cliente" />
         <Stack.Screen name="bandeja" />
         <Stack.Screen name="chat" />
+        <Stack.Screen name="reportar" />
       </Stack.Protected>
 
       <Stack.Screen name="proximamente" />
+      <Stack.Screen name="legal/[doc]" />
       <Stack.Screen name="dev" options={{ presentation: 'modal' }} />
     </Stack>
   );

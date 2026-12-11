@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Mail, Phone } from 'lucide-react-native';
-import { AppBar, BottomBar, Button, Checkbox, ProgressBar, Screen, TextField, TextLink, Title } from '@/components/ui';
+import { KeyRound, Mail, Phone } from 'lucide-react-native';
+import { AppBar, BottomBar, Button, Checkbox, Note, ProgressBar, Screen, TextField, TextLink, Title } from '@/components/ui';
 import { actualizarFlujo, leerFlujo } from '@/features/auth/flujo';
 import { aE164, diezDigitos, esCorreo, mientrasEscribe } from '@/features/auth/telefono';
 import { abrirLegal } from '@/features/auth/legal';
+import { PASO_REGISTRO } from '@/features/auth/pasos';
+import { MODO_BETA, formatoCodigo, revisarRegistroBeta } from '@/features/beta';
 
-// A1.1 · Tus datos (Paso 1 de 4). Aquí todavía no se crea nada en Supabase: la cuenta se crea
-// en el paso 2, cuando ya hay contraseña.
-type Errores = Partial<Record<'nombre' | 'paterno' | 'telefono' | 'correo' | 'terminos', string>>;
+// A1.1 · Tus datos (Paso 1 de 4; en la beta, 1 de 2). Aquí todavía no se crea nada en Supabase:
+// la cuenta se crea en el paso 2, cuando ya hay contraseña. En la beta se pide además el código de
+// invitación y se revisa aquí (código y teléfono) para avisar antes de crear la contraseña.
+type Errores = Partial<Record<'nombre' | 'paterno' | 'telefono' | 'correo' | 'terminos' | 'codigo' | 'general', string>>;
 
 export default function TusDatos() {
   const previo = leerFlujo().registro;
@@ -18,12 +21,16 @@ export default function TusDatos() {
   const [materno, setMaterno] = useState(previo?.materno ?? '');
   const [telefono, setTelefono] = useState(previo ? mientrasEscribe(diezDigitos(previo.telefono) ?? '') : '');
   const [correo, setCorreo] = useState(previo?.correo ?? '');
+  const [codigo, setCodigo] = useState(previo?.codigo ?? '');
   const [acepto, setAcepto] = useState(false);
+  const [revisando, setRevisando] = useState(false);
   const [errores, setErrores] = useState<Errores>({});
+  const { paso, total } = PASO_REGISTRO.client.datos;
   const limpiar = (k: keyof Errores) => setErrores((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
-  function continuar() {
+  async function continuar() {
     const e: Errores = {};
+    if (MODO_BETA && !/^OFI-[A-Z0-9]{6}$/.test(codigo)) e.codigo = 'Escribe tu código de invitación (OFI-…)';
     if (!nombre.trim()) e.nombre = 'Escribe tu nombre';
     if (!paterno.trim()) e.paterno = 'Escribe tu apellido';
     if (!aE164(telefono)) e.telefono = 'Escribe un celular de 10 dígitos';
@@ -31,6 +38,13 @@ export default function TusDatos() {
     if (!acepto) e.terminos = 'Para continuar, acepta el aviso de privacidad y los términos';
     setErrores(e);
     if (Object.keys(e).length) return;
+
+    if (MODO_BETA) {
+      setRevisando(true);
+      const problema = await revisarRegistroBeta(codigo, 'client', aE164(telefono)!);
+      setRevisando(false);
+      if (problema) return setErrores({ [problema.campo]: problema.texto });
+    }
 
     actualizarFlujo({
       registro: {
@@ -40,6 +54,7 @@ export default function TusDatos() {
         telefono: aE164(telefono)!,
         correo: correo.trim().toLowerCase(),
         rol: 'client',
+        codigo: MODO_BETA ? codigo : undefined,
       },
     });
     router.push('/register-password');
@@ -49,19 +64,25 @@ export default function TusDatos() {
     <Screen
       header={
         <>
-          <AppBar right="Paso 1 de 4" />
-          <View className="px-5 pb-2"><ProgressBar step={1} total={4} /></View>
+          <AppBar right={`Paso ${paso} de ${total}`} />
+          <View className="px-5 pb-2"><ProgressBar step={paso} total={total} /></View>
         </>
       }
       footer={
         <BottomBar helper="Después crearás tu contraseña.">
-          <Button onPress={continuar}>Continuar</Button>
+          <Button onPress={continuar} loading={revisando}>Continuar</Button>
         </BottomBar>
       }
     >
       <Title subtitle="Así te verán los prestadores. Tu teléfono solo se comparte cuando confirmas una cita.">
         Cuéntanos quién eres
       </Title>
+      {errores.general ? <Note tone="error">{errores.general}</Note> : null}
+      {MODO_BETA ? (
+        <TextField label="Código de invitación" icon={KeyRound} value={codigo}
+          onChangeText={(t) => { setCodigo(formatoCodigo(t)); limpiar('codigo'); }} error={errores.codigo}
+          autoCapitalize="characters" autoCorrect={false} placeholder="OFI-7KQ2MX" testID="codigo" />
+      ) : null}
 
       <TextField label="Nombre(s)" value={nombre} onChangeText={(t) => { setNombre(t); limpiar('nombre'); }} error={errores.nombre}
         autoCapitalize="words" textContentType="givenName" autoComplete="given-name" testID="nombre" />
@@ -82,6 +103,7 @@ export default function TusDatos() {
       <TextField label="Correo electrónico" icon={Mail} value={correo} onChangeText={(t) => { setCorreo(t); limpiar('correo'); }} error={errores.correo}
         keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress"
         autoComplete="email" placeholder="tucorreo@ejemplo.com" testID="correo" />
+      {MODO_BETA ? <Text className="-mt-2 font-sans text-xs text-muted-foreground">Con tu correo entrarás a Oficio.</Text> : null}
 
       <View className="gap-1.5">
         <Checkbox checked={acepto} onChange={(v) => { setAcepto(v); if (v) setErrores((e) => ({ ...e, terminos: undefined })); }}>

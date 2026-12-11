@@ -7,12 +7,15 @@ import { EncabezadoAlta } from '@/components/prestador/PasoAlta';
 import { useSession } from '@/features/auth/session';
 import { PASOS, pasoCompleto, useAlta } from '@/features/prestador/alta';
 import { DOCUMENTOS, type ClaveDocumento } from '@/features/prestador/documentos';
+import { MODO_BETA } from '@/features/beta';
 import { supabase } from '@/lib/supabase';
 
 // B3 · Verifica tu identidad (Paso 5 de 5). Cada fila abre la pantalla para tomar o subir la foto.
 // "Enviar a revisión" llama a enviar_a_revision(), que revisa en la base que no falte nada.
 // Por ahora nadie aprueba (decisión del Sprint 2): el perfil se queda "En revisión" y no aparece
 // en las búsquedas hasta que exista la revisión.
+// Beta (Sprint 6): sin selfie y con documentos opcionales; el equipo valida por videollamada y
+// aprueba en Studio (guía 15).
 const NOMBRE_FALTANTE: Record<string, string> = {
   perfil: 'tus datos', terminos: 'aceptar los Términos para prestadores', servicios: 'tus servicios',
   zona: 'tu zona de trabajo', horario: 'tu horario', ine_front: 'el frente de tu INE', ine_back: 'el reverso de tu INE',
@@ -33,7 +36,7 @@ export default function Verificacion() {
   const estado = perfil?.verification_status ?? 'unverified';
   const subidos = new Set(documentos.map((d) => d.doc_type));
   const pideAntecedentes = servicios.some((s) => categorias.find((c) => c.id === s.category_id)?.requires_background_check);
-  const filas: ClaveDocumento[] = ['ine', 'selfie', 'domicilio', ...(pideAntecedentes ? ['antecedentes' as const] : [])];
+  const filas: ClaveDocumento[] = ['ine', ...(MODO_BETA ? [] : ['selfie' as const]), 'domicilio', ...(pideAntecedentes ? ['antecedentes' as const] : [])];
 
   async function enviar() {
     setEnviando(true);
@@ -66,7 +69,9 @@ export default function Verificacion() {
         </BottomBar>
       }
     >
-      <Title subtitle="Los perfiles verificados reciben más solicitudes. Tus documentos no se muestran a los clientes.">
+      <Title subtitle={MODO_BETA
+        ? 'En la beta validamos tu identidad en una videollamada corta. Subir tus documentos es opcional y nos ayuda a hacerla más rápido. No se muestran a los clientes.'
+        : 'Los perfiles verificados reciben más solicitudes. Tus documentos no se muestran a los clientes.'}>
         Verifica tu identidad
       </Title>
       {error ? <Note tone="error">{error}</Note> : null}
@@ -83,7 +88,7 @@ export default function Verificacion() {
             <UploadRow
               key={clave}
               title={doc.titulo}
-              detail={completo ? 'Subida' : listos ? `Falta ${doc.partes.find((p) => !subidos.has(p.tipo))!.etiqueta.toLowerCase()}` : doc.pendiente}
+              detail={completo ? 'Subida' : listos ? `Falta ${doc.partes.find((p) => !subidos.has(p.tipo))!.etiqueta.toLowerCase()}` : MODO_BETA ? 'Opcional' : doc.pendiente}
               estado={completo ? 'subido' : 'pendiente'}
               last={i === filas.length - 1}
               onPress={() => router.push({ pathname: '/alta/documento', params: { clave } })}
@@ -100,7 +105,7 @@ export default function Verificacion() {
       {estado === 'pending' ? (
         <View className="flex-row items-center gap-2">
           <Badge tone="warning" icon={Clock}>En revisión</Badge>
-          <Text className="flex-1 font-sans text-sm text-muted-foreground">Te avisaremos por correo cuando terminemos.</Text>
+          <Text className="flex-1 font-sans text-sm text-muted-foreground">{MODO_BETA ? 'Te escribiremos por WhatsApp para agendar la videollamada.' : 'Te avisaremos por correo cuando terminemos.'}</Text>
         </View>
       ) : null}
       {estado === 'verified' ? <Badge tone="success" icon={ShieldCheck}>Perfil verificado</Badge> : null}

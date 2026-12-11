@@ -211,18 +211,9 @@ function Activas({ lista, recargar }: { lista: Entrada[]; recargar: () => void }
   );
 }
 
-function Activa({ e, recargar }: { e: Entrada; recargar: () => void }) {
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function iniciar() {
-    setEnviando(true);
-    setError(null);
-    const { error } = await supabase.rpc('transition_request', { p_request_id: e.id, p_to: 'in_progress' });
-    setEnviando(false);
-    if (error) setError('No se pudo marcar. Intenta de nuevo.');
-    else recargar();
-  }
+// Sprint 6: iniciar y terminar piden el PIN que el cliente ve en su app (pantalla /bandeja/pin)
+function Activa({ e }: { e: Entrada; recargar: () => void }) {
+  const pin = (etapa: 'inicio' | 'cierre') => router.push({ pathname: '/bandeja/pin/[id]', params: { id: e.id, etapa } });
 
   return (
     <RequestCard {...tarjetaPrestador(e)} onPress={() => abrirDetalle(e.id)}>
@@ -242,9 +233,8 @@ function Activa({ e, recargar }: { e: Entrada; recargar: () => void }) {
           ) : null}
         </View>
       ) : null}
-      {e.status === 'scheduled' ? <Button size="sm" onPress={iniciar} loading={enviando}>Iniciar trabajo</Button> : null}
-      {e.status === 'in_progress' ? <Text className="font-sans text-xs text-muted-foreground">Cuando termines, el cliente lo marca como terminado y puede calificarte.</Text> : null}
-      {error ? <Text className="font-sans text-sm text-danger">{error}</Text> : null}
+      {e.status === 'scheduled' ? <Button size="sm" onPress={() => pin('inicio')}>Iniciar trabajo</Button> : null}
+      {e.status === 'in_progress' ? <Button size="sm" onPress={() => pin('cierre')}>Terminar trabajo</Button> : null}
     </RequestCard>
   );
 }

@@ -4,9 +4,9 @@ import { Redirect, router } from 'expo-router';
 import { AppBar, BottomBar, Button, Note, OTPInput, ProgressBar, Screen, TextLink, Title } from '@/components/ui';
 import { Reenviar } from '@/components/auth/Reenviar';
 import { codigoDeError, mensajeDeError } from '@/features/auth/errores';
-import { actualizarFlujo, useFlujo, VERSION_TERMINOS, type Registro } from '@/features/auth/flujo';
+import { actualizarFlujo, useFlujo } from '@/features/auth/flujo';
+import { prepararPrestador } from '@/features/auth/prestador';
 import { PASO_REGISTRO, TEXTOS_REGISTRO } from '@/features/auth/pasos';
-import { guardarFotoDePerfil } from '@/features/prestador/archivos';
 import { formatear } from '@/features/auth/telefono';
 import { supabase } from '@/lib/supabase';
 
@@ -48,17 +48,6 @@ export default function VerificaTelefono() {
       pathname: '/verify-email',
       params: r.error ? { error: codigoDeError(r.error) === 'email_exists' ? 'email_exists' : 'envio' } : {},
     });
-  }
-
-  // Prestador: con la sesión ya abierta se crea su perfil de prestador (años y Términos para
-  // prestadores) y se sube la foto. Si algo falla, al terminar el registro se le manda a repetir
-  // B0.1 en /alta/datos en lugar de B1.
-  async function prepararPrestador(r: Registro, uid: string) {
-    let siguiente = '/alta/servicios';
-    const alta = await supabase.rpc('iniciar_alta_prestador', { p_years: r.anos ?? 0, p_terms_version: VERSION_TERMINOS });
-    if (alta.error) siguiente = '/alta/datos';
-    if (r.foto) await guardarFotoDePerfil(uid, r.foto).catch(() => { siguiente = '/alta/datos'; });
-    actualizarFlujo({ despues: siguiente });
   }
 
   async function reenviar(porWhatsApp = false): Promise<boolean> {

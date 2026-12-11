@@ -116,15 +116,15 @@ export default function Solicitudes() {
 
 // Sprint 3B · Lo que el cliente puede hacer desde la tarjeta:
 //   aceptada → Confirmar cita / No me conviene (cancela con motivo "precio")
-//   en curso → Ya terminó (y pasa a calificar)
-//   terminada sin calificar → Calificar
+//   programada / en curso → Ver mi PIN (Sprint 6: el prestador inicia y termina con el PIN del cliente)
+//   terminada sin calificar → Registrar pago y calificar (el detalle decide qué falta)
 function Acciones({ s, recargar, onAviso }: { s: Solicitud; recargar: () => void; onAviso: (t: string) => void }) {
   const [enviando, setEnviando] = useState<string | null>(null);
   const [seguro, setSeguro] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const quien = primerNombre(s.provider_name);
 
-  async function mover(to: 'scheduled' | 'completed' | 'cancelled') {
+  async function mover(to: 'scheduled' | 'cancelled') {
     setEnviando(to);
     setError(null);
     const { error } = await supabase.rpc('transition_request', {
@@ -134,7 +134,6 @@ function Acciones({ s, recargar, onAviso }: { s: Solicitud; recargar: () => void
     if (error) return setError('No se pudo guardar. Intenta de nuevo.');
     if (to === 'scheduled') onAviso(`Confirmaste tu cita con ${quien}. Ya puede ver tu dirección y tu teléfono.`);
     if (to === 'cancelled') onAviso(`Cancelaste la solicitud. Avisamos a ${quien}.`);
-    if (to === 'completed') return router.push({ pathname: '/cliente/calificar/[id]', params: { id: s.id } });
     recargar();
   }
 
@@ -160,16 +159,15 @@ function Acciones({ s, recargar, onAviso }: { s: Solicitud; recargar: () => void
       </View>
     );
   }
-  if (s.status === 'in_progress') {
+  if (s.status === 'scheduled' || s.status === 'in_progress') {
     return (
-      <View className="gap-2">
-        <Button size="sm" loading={enviando === 'completed'} onPress={() => mover('completed')}>Ya terminó</Button>
-        {error ? <Text className="font-sans text-sm text-danger">{error}</Text> : null}
-      </View>
+      <Button size="sm" variant={s.status === 'in_progress' ? 'primary' : 'secondary'} onPress={() => router.push({ pathname: '/cliente/solicitud/[id]', params: { id: s.id } })}>
+        {s.status === 'scheduled' ? 'Ver mi PIN de inicio' : 'Ver mi PIN de cierre'}
+      </Button>
     );
   }
   if (s.status === 'completed' && !s.mi_calificacion) {
-    return <Button size="sm" variant="accent" onPress={() => router.push({ pathname: '/cliente/calificar/[id]', params: { id: s.id } })}>{`Calificar a ${quien}`}</Button>;
+    return <Button size="sm" variant="accent" onPress={() => router.push({ pathname: '/cliente/solicitud/[id]', params: { id: s.id } })}>{`Pagar y calificar a ${quien}`}</Button>;
   }
   return null;
 }

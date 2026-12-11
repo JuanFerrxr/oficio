@@ -170,7 +170,9 @@ try {
   check(infoM.rol === 'cliente' && infoM.destino === null && infoM.responde_min != null, 'Mariana ve "responde en ~N min" (y no hay "Cómo llegar" para ella)');
   av = await avisosDe(rogelioId, a);
   check(av.at(-1).titulo === 'Mariana G. confirmó la cita', 'Aviso a Rogelio: confirmó la cita');
-  await rogelio.rpc('transition_request', { p_request_id: a, p_to: 'in_progress' });
+  // Sprint 6: el prestador inicia con el PIN que le da la clienta (lo ve en su seguimiento)
+  const pinChat = (await mariana.rpc('seguimiento_solicitud', { p_request_id: a })).data?.pin;
+  await rogelio.rpc('iniciar_trabajo', { p_request_id: a, p_pin: pinChat });
   await mariana.rpc('transition_request', { p_request_id: a, p_to: 'completed' });
   r = await mariana.from('messages').insert({ request_id: a, sender_id: marianaId, type: 'text', body: '¡Gracias!' });
   check(r.error, 'Terminado el trabajo, la conversación queda solo para consulta');

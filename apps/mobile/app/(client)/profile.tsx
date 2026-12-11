@@ -6,6 +6,7 @@ import {
 } from 'lucide-react-native';
 import { AppBar, Avatar, Badge, Button, ListGroup, ListRow, Note, Screen } from '@/components/ui';
 import { abrirLegal } from '@/features/auth/legal';
+import { MODO_BETA, abrirSoporte } from '@/features/beta';
 import { useSession } from '@/features/auth/session';
 import { formatear } from '@/features/auth/telefono';
 import { supabase } from '@/lib/supabase';
@@ -49,7 +50,7 @@ export default function PerfilCliente() {
         <Avatar name={nombre} size="lg" id={session?.user.id} uri={perfil?.avatar_url} />
         <Text className="font-display text-xl text-foreground" testID="perfil-nombre">{nombre}</Text>
         {perfil?.phone ? <Text className="font-sans text-base text-muted-foreground">{formatear(perfil.phone)}</Text> : null}
-        {perfil?.phone ? <View className="flex-row justify-center"><Badge tone="success" icon={ShieldCheck}>Teléfono verificado</Badge></View> : null}
+        {perfil?.phone && !MODO_BETA ? <View className="flex-row justify-center"><Badge tone="success" icon={ShieldCheck}>Teléfono verificado</Badge></View> : null}
         <View className="pt-1">
           <Button size="sm" variant="secondary" onPress={() => router.push('/edit-profile')}>Editar mis datos</Button>
         </View>
@@ -59,12 +60,13 @@ export default function PerfilCliente() {
         <Text className="px-1 font-sans-bold text-xs uppercase tracking-wider text-muted-foreground">Mis datos</Text>
         <ListGroup>
           <ListRow icon={UserRound} title="Nombre" value={perfil?.full_name} onPress={() => router.push('/edit-profile')} />
-          <ListRow icon={Phone} title="Teléfono" value={formatear(perfil?.phone)} chevron={false} />
+          <ListRow icon={Phone} title="Teléfono" value={formatear(perfil?.phone)} chevron={MODO_BETA} onPress={MODO_BETA ? () => router.push('/edit-profile') : undefined} />
           <ListRow
             icon={Mail}
             title="Correo electrónico"
             value={perfil?.email ?? (correoPorVerificar ? 'Sin verificar' : 'Agregar')}
-            onPress={() => router.push('/verify-email')}
+            chevron={!MODO_BETA}
+            onPress={MODO_BETA ? undefined : () => router.push('/verify-email')}
           />
           <ListRow icon={MapPin} title="Direcciones guardadas" last onPress={() => router.push('/cliente/direcciones')} />
         </ListGroup>
@@ -76,9 +78,9 @@ export default function PerfilCliente() {
           <ListRow icon={Bell} title="Notificaciones"
             onPress={() => router.push('/notificaciones')} />
           <ListRow icon={ShieldCheck} title="Privacidad y datos"
-            onPress={() => proximamente('A9', 'Privacidad y datos', 'Descarga o corrige tus datos personales (derechos ARCO).', '4')} />
+            onPress={() => (MODO_BETA ? abrirLegal('aviso') : proximamente('A9', 'Privacidad y datos', 'Descarga o corrige tus datos personales (derechos ARCO).', '4'))} />
           <ListRow icon={CircleHelp} title="Ayuda y soporte"
-            onPress={() => proximamente('A9', 'Ayuda y soporte', 'Preguntas frecuentes y contacto con Oficio.', '4')} />
+            onPress={() => { if (!(MODO_BETA && abrirSoporte('Hola, soy de la beta de Oficio y necesito ayuda con: '))) proximamente('A9', 'Ayuda y soporte', 'Preguntas frecuentes y contacto con Oficio.', '4'); }} />
           <ListRow icon={FileText} title="Aviso de privacidad y términos" last onPress={() => abrirLegal('aviso')} />
         </ListGroup>
       </View>

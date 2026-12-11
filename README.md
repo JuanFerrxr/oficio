@@ -21,6 +21,8 @@ Toda la documentación está en la **[wiki del proyecto (`docs/`)](docs/README.m
 11. [Seguimiento y calendario](docs/11-seguimiento-y-calendario.md): seguimiento y cancelar del cliente, calendario del prestador
 12. [Chat y notificaciones](docs/12-chat-y-notificaciones.md): chat con fotos, video, voz y ubicación; notificaciones push
 13. [IA: búsqueda y asistente](docs/13-ia-busqueda-y-asistente.md): buscar con tus palabras y asistente de solicitud
+14. [Moderación y ayuda para cotizar](docs/14-moderacion-y-ayuda-para-cotizar.md): datos de contacto tapados, moderación y ayuda para cotizar
+15. [Beta 1](docs/15-beta.md): invitaciones, PIN, pago registrado, reportes y cómo lanzar la beta gratis
 
 ## En corto
 

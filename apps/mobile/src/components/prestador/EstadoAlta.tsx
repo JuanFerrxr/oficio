@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Circle, CircleCheck, Clock, ShieldCheck, TriangleAlert } from 'lucide-react-native';
 import { Badge, Button } from '@/components/ui';
 import { PASOS, pasoCompleto, siguientePaso, type DatosAlta } from '@/features/prestador/alta';
+import { MODO_BETA } from '@/features/beta';
 import { colors } from '@/theme/colors';
 
 // Tarjeta de la bandeja (B4) mientras el perfil no está aprobado: qué falta y en qué va la revisión.
@@ -17,8 +18,9 @@ export function EstadoAlta({ perfil, faltantes }: Pick<DatosAlta, 'perfil' | 'fa
         <Badge tone="warning" icon={Clock}>En revisión</Badge>
         <Text className="font-display text-lg text-foreground">Recibimos tu alta</Text>
         <Text className="font-sans text-sm text-muted-foreground">
-          Estamos revisando tus documentos. Mientras tanto, tu perfil no aparece en las búsquedas. Te avisaremos por correo cuando
-          terminemos.
+          {MODO_BETA
+            ? 'Te escribiremos por WhatsApp para agendar una videollamada corta y validar tu identidad. Mientras tanto, tu perfil no aparece en las búsquedas.'
+            : 'Estamos revisando tus documentos. Mientras tanto, tu perfil no aparece en las búsquedas. Te avisaremos por correo cuando terminemos.'}
         </Text>
         <Button size="sm" variant="secondary" onPress={() => router.push('/alta/verificacion')}>Ver mis documentos</Button>
       </View>
