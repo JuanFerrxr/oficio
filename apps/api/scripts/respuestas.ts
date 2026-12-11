@@ -133,7 +133,9 @@ try {
   check(b.status === 'scheduled' && !!b.direccion && !!b.telefono, 'Con la cita confirmada, Rogelio ve la calle y el teléfono');
   r = await mariana.rpc('calificar_solicitud', { p_request_id: a, p_rating: 5 });
   check(r.error?.message.includes('terminado'), 'No se puede calificar antes de terminar', r.error?.message);
-  check(!(await rogelio.rpc('transition_request', { p_request_id: a, p_to: 'in_progress' })).error, 'Rogelio inicia el trabajo');
+  check((await rogelio.rpc('transition_request', { p_request_id: a, p_to: 'in_progress' })).error?.message.includes('PIN'), 'Sin PIN, Rogelio no puede iniciar (Sprint 6)');
+  const pinR = (await mariana.rpc('seguimiento_solicitud', { p_request_id: a })).data?.pin;
+  check((await rogelio.rpc('iniciar_trabajo', { p_request_id: a, p_pin: pinR })).data?.ok === true, 'Rogelio inicia el trabajo con el PIN de Mariana');
   check(!(await mariana.rpc('transition_request', { p_request_id: a, p_to: 'completed' })).error, 'Mariana marca "Ya terminó"');
   b = await bandeja(rogelio, a);
   check(b.status === 'completed' && b.telefono === null && b.respondida_at !== null, 'Terminada: deja de mostrarse el teléfono y queda la hora en que respondió');

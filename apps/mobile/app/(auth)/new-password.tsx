@@ -24,6 +24,7 @@ export default function NuevaContrasena() {
       setEnviando(false);
       return setError(mensajeDeError(error));
     }
+    await supabase.rpc('ya_cambie_contrasena'); // beta: ya no era temporal
     await supabase.auth.signOut({ scope: 'others' });
     setEnviando(false);
     router.replace('/password-updated');

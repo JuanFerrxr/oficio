@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, ChevronRight, Clock, CreditCard, MapPin, MessageCircle, Phone, Star } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, Clock, CreditCard, KeyRound, MapPin, MessageCircle, Phone, Star } from 'lucide-react-native';
 import { AppBar, Avatar, Badge, BottomBar, Button, Note, Screen } from '@/components/ui';
 import { Fila, PasoLinea, Seccion } from '@/components/solicitud/Bloques';
 import { MediosSolicitud, tituloMedios, useMediosSolicitud } from '@/components/solicitud/MediosSolicitud';
@@ -15,6 +15,9 @@ import { colors } from '@/theme/colors';
 // A7 · Detalle y seguimiento (cliente). Estado, prestador (Mensaje / Llamar), línea de tiempo,
 // lo que pidió con sus fotos y video, y lo que puede hacer según el estado: confirmar,
 // cancelar (A7.1), marcar terminado o calificar. Se pone al día sola (tiempo real + 30 s).
+// Sprint 6: el PIN de inicio (cita programada) y el de cierre (en curso) para dárselos al prestador;
+// al terminar, "Págale a X $monto" → registrar el pago → calificar. Si el prestador no puede escribir
+// el PIN, el cliente lo marca él mismo ("ya llegó" / "ya terminó").
 type Evento = { to_status: string; note: string | null; created_at: string; por_mi: boolean };
 export type Seguimiento = {
   id: string; status: string; provider_id: string; provider_name: string; provider_avatar: string | null; oficio: string;
@@ -24,6 +27,7 @@ export type Seguimiento = {
   final_price_mxn: number | null; scheduled_at: string | null; viewed_at: string | null; expires_at: string; created_at: string;
   cancelled_by: string | null; cancel_reason: string | null; cancel_note: string | null; decline_reason: string | null;
   direccion: string | null; telefono: string | null; mi_calificacion: number | null; eventos: Evento[];
+  pin: string | null; pin_bloqueado: boolean; pago_registrado_at: string | null; pago_forma: FormaPago | null;
 };
 
 const ESTADO: Record<string, [string, 'primary' | 'warning' | 'success' | 'danger']> = {
@@ -38,6 +42,7 @@ export default function SeguimientoSolicitud() {
   const [s, setS] = useState<Seguimiento | null | undefined>(undefined);
   const [enviando, setEnviando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmarSinPin, setConfirmarSinPin] = useState(false);
   const medios = useMediosSolicitud(id);
 
   const cargar = useCallback(async () => {
@@ -61,13 +66,14 @@ export default function SeguimientoSolicitud() {
     : s.precio_tipo ? `${precio(s.precio_tipo, s.precio_mxn).join(' ').trim()} de referencia` : '';
   const sePuedeCancelar = ['pending', 'accepted', 'scheduled'].includes(status);
 
-  async function mover(to: 'scheduled' | 'completed') {
+  async function mover(to: 'scheduled' | 'in_progress' | 'completed') {
     setEnviando(to);
     setError(null);
     const { error } = await supabase.rpc('transition_request', { p_request_id: s!.id, p_to: to });
     setEnviando(null);
+    setConfirmarSinPin(false);
     if (error) return setError('No se pudo guardar. Intenta de nuevo.');
-    if (to === 'completed') return router.push({ pathname: '/cliente/calificar/[id]', params: { id: s!.id } });
+    if (to === 'completed') return router.push({ pathname: '/cliente/pagar/[id]', params: { id: s!.id } });
     cargar();
   }
 
@@ -96,10 +102,12 @@ export default function SeguimientoSolicitud() {
     if (cancelada) pasos.push({ ...textoCancelacion(), estado: 'alerta' });
     else {
       const inicio = ev('in_progress');
-      pasos.push(inicio ? { titulo: 'Trabajo en curso', detalle: `${nombre} empezó a las ${hora(inicio.created_at)}`, estado: status === 'in_progress' ? 'actual' : 'hecho' } : { titulo: 'Trabajo en curso', estado: 'pendiente' });
+      pasos.push(inicio ? { titulo: 'Trabajo en curso', detalle: inicio.por_mi ? `Marcaste que ${nombre} llegó a las ${hora(inicio.created_at)}` : `${nombre} empezó a las ${hora(inicio.created_at)}${inicio.note === 'con PIN' ? ' con tu PIN' : ''}`, estado: status === 'in_progress' ? 'actual' : 'hecho' } : { titulo: 'Trabajo en curso', estado: 'pendiente' });
       const fin = ev('completed');
+      const titulo = !s.pago_registrado_at ? 'Terminado · falta registrar tu pago'
+        : s.mi_calificacion ? `Terminado y calificado con ${s.mi_calificacion} ★` : 'Terminado · falta calificar';
       pasos.push(fin
-        ? { titulo: s.mi_calificacion ? `Terminado y calificado con ${s.mi_calificacion} ★` : 'Terminado · falta calificar', detalle: [cuando(fin.created_at), acordado != null ? `pagaste ${pesos(acordado)}` : null].filter(Boolean).join(' · '), estado: s.mi_calificacion ? 'hecho' : 'actual' }
+        ? { titulo, detalle: [cuando(fin.created_at), s.pago_registrado_at && acordado != null ? `pagaste ${pesos(acordado)}${s.pago_forma ? ` · ${PAGO_DETALLE[s.pago_forma].titulo.toLowerCase().split(' ')[0]}` : ''}` : null].filter(Boolean).join(' · '), estado: s.mi_calificacion && s.pago_registrado_at ? 'hecho' : 'actual' }
         : { titulo: 'Terminado y calificado', estado: 'pendiente' });
     }
   }
@@ -112,8 +120,12 @@ export default function SeguimientoSolicitud() {
         <Button onPress={() => mover('scheduled')} loading={enviando === 'scheduled'}>Confirmar cita</Button>
       </BottomBar>
     );
-  } else if (status === 'in_progress') {
-    footer = <BottomBar><Button onPress={() => mover('completed')} loading={enviando === 'completed'}>Ya terminó</Button></BottomBar>;
+  } else if (status === 'completed' && !s.pago_registrado_at) {
+    footer = (
+      <BottomBar helper={`El pago es directo con ${nombre}: efectivo, transferencia o lo que acordaron.`}>
+        <Button onPress={() => router.push({ pathname: '/cliente/pagar/[id]', params: { id: s.id } })}>{`Págale a ${nombre} ${pesos(acordado)}`}</Button>
+      </BottomBar>
+    );
   } else if (status === 'completed' && !s.mi_calificacion) {
     footer = <BottomBar><Button variant="accent" onPress={() => router.push({ pathname: '/cliente/calificar/[id]', params: { id: s.id } })}>{`Calificar a ${nombre}`}</Button></BottomBar>;
   } else if (status === 'declined' || status === 'expired') {
@@ -155,6 +167,44 @@ export default function SeguimientoSolicitud() {
         {s.telefono ? <Text className="font-sans text-xs text-muted-foreground">{telefonoLegible(s.telefono)}</Text>
           : ['pending', 'accepted'].includes(status) ? <Text className="font-sans text-xs text-muted-foreground">Podrán llamarse cuando confirmes la cita.</Text> : null}
       </View>
+
+      {/* Sprint 6 · PIN de inicio / cierre */}
+      {(status === 'scheduled' || status === 'in_progress') && s.pin ? (
+        <View className="gap-3 rounded-2xl border-2 border-primary bg-primary-soft p-4" testID="pin">
+          <View className="flex-row items-center gap-2">
+            <KeyRound size={18} color={colors.primary} />
+            <Text className="font-sans-bold text-base text-foreground">{status === 'scheduled' ? 'Tu PIN de inicio' : 'Tu PIN de cierre'}</Text>
+          </View>
+          <Text className="font-mono text-4xl tracking-[12px] text-foreground" accessibilityLabel={`PIN ${s.pin.split('').join(' ')}`}>{s.pin}</Text>
+          <Text className="font-sans text-sm text-muted-foreground">
+            {status === 'scheduled'
+              ? `Dáselo a ${nombre} cuando llegue. Así queda registrado que empezó el trabajo.`
+              : `Dáselo a ${nombre} solo cuando el trabajo esté terminado a tu gusto.`}
+          </Text>
+          {s.pin_bloqueado ? <Note tone="warning">{`Se bloqueó por intentos con un PIN incorrecto. Si ${nombre} ${status === 'scheduled' ? 'ya llegó' : 'ya terminó'}, márcalo tú.`}</Note> : null}
+          {confirmarSinPin ? (
+            <View className="gap-2">
+              <Text className="font-sans-semibold text-sm text-foreground">
+                {status === 'scheduled' ? `¿${nombre} ya está contigo y empezó?` : `¿${nombre} ya terminó el trabajo?`}
+              </Text>
+              <View className="flex-row gap-3">
+                <View className="flex-1"><Button size="sm" variant="secondary" onPress={() => setConfirmarSinPin(false)}>No</Button></View>
+                <View className="flex-1">
+                  <Button size="sm" onPress={() => mover(status === 'scheduled' ? 'in_progress' : 'completed')} loading={enviando === 'in_progress' || enviando === 'completed'}>
+                    {status === 'scheduled' ? 'Sí, ya llegó' : 'Sí, ya terminó'}
+                  </Button>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <Pressable onPress={() => setConfirmarSinPin(true)} accessibilityRole="button" testID="sin-pin">
+              <Text className="font-sans-semibold text-sm text-primary">
+                {status === 'scheduled' ? `¿${nombre} no puede escribir el PIN? Marca tú que llegó` : `¿${nombre} no puede escribir el PIN? Marca tú que terminó`}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
 
       {/* Línea de tiempo */}
       <View testID="linea-tiempo">

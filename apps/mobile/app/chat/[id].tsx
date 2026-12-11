@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Navigation, Star } from 'lucide-react-native';
+import { ChevronLeft, Navigation, Star, Flag } from 'lucide-react-native';
 import { Avatar, Note } from '@/components/ui';
 import { Composer, type Adjunto } from '@/components/chat/Composer';
 import { MensajeChat, SeparadorDia, abrirMapa } from '@/components/chat/Mensajes';
@@ -85,6 +85,11 @@ export default function Conversacion() {
               </View>
             )}
           </View>
+          {/* Sprint 6 · Reportar a la otra persona (avisa al equipo) */}
+          <Pressable onPress={() => router.push({ pathname: '/reportar', params: { target: info.otro_id, request: id, nombre: info.otro_nombre.split(' ')[0] } })}
+            hitSlop={12} accessibilityLabel={`Reportar a ${info.otro_nombre}`} testID="reportar-chat">
+            <Flag size={20} color={colors.mutedForeground} />
+          </Pressable>
         </>
       ) : <View className="flex-1" />}
     </View>

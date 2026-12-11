@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Mail, Phone } from 'lucide-react-native';
-import { BottomBar, Button, Checkbox, Screen, TextField, TextLink, Title } from '@/components/ui';
+import { KeyRound, Mail, Phone } from 'lucide-react-native';
+import { BottomBar, Button, Checkbox, Note, Screen, TextField, TextLink, Title } from '@/components/ui';
 import { EncabezadoAlta } from '@/components/prestador/PasoAlta';
 import { FotoPerfil } from '@/components/prestador/FotoPerfil';
 import { actualizarFlujo, leerFlujo } from '@/features/auth/flujo';
 import { abrirLegal } from '@/features/auth/legal';
 import { aE164, diezDigitos, esCorreo, mientrasEscribe } from '@/features/auth/telefono';
+import { MODO_BETA, formatoCodigo, revisarRegistroBeta } from '@/features/beta';
 import type { Foto } from '@/features/prestador/archivos';
 
 // B0.1 · Crea tu perfil de prestador (Paso 1 de 5), para quien todavía no tiene cuenta.
 // Sigue el mismo registro que el cliente (contraseña → código SMS → código del correo) con los
 // textos del prestador; la foto y los años se guardan en cuanto se verifica el teléfono.
 // Quien ya tiene cuenta de cliente usa /alta/datos (no repite contraseña ni códigos).
-type Errores = Partial<Record<'nombre' | 'paterno' | 'telefono' | 'correo' | 'anos' | 'terminos', string>>;
+// Beta (Sprint 6): pide el código de invitación de prestador y no manda SMS.
+type Errores = Partial<Record<'nombre' | 'paterno' | 'telefono' | 'correo' | 'anos' | 'terminos' | 'codigo' | 'general', string>>;
 
 export default function AltaTusDatos() {
   const previo = leerFlujo().registro;
@@ -25,12 +27,15 @@ export default function AltaTusDatos() {
   const [telefono, setTelefono] = useState(previo ? mientrasEscribe(diezDigitos(previo.telefono) ?? '') : '');
   const [correo, setCorreo] = useState(previo?.correo ?? '');
   const [anos, setAnos] = useState(previo?.anos != null ? String(previo.anos) : '');
+  const [codigo, setCodigo] = useState(previo?.codigo ?? '');
   const [acepto, setAcepto] = useState(false);
+  const [revisando, setRevisando] = useState(false);
   const [errores, setErrores] = useState<Errores>({});
   const limpiar = (k: keyof Errores) => setErrores((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
-  function continuar() {
+  async function continuar() {
     const e: Errores = {};
+    if (MODO_BETA && !/^OFI-[A-Z0-9]{6}$/.test(codigo)) e.codigo = 'Escribe tu código de invitación (OFI-…)';
     const nAnos = Number(anos);
     if (!nombre.trim()) e.nombre = 'Escribe tu nombre';
     if (!paterno.trim()) e.paterno = 'Escribe tu apellido';
@@ -40,6 +45,12 @@ export default function AltaTusDatos() {
     if (!acepto) e.terminos = 'Para continuar, acepta el aviso de privacidad y los términos para prestadores';
     setErrores(e);
     if (Object.keys(e).length) return;
+    if (MODO_BETA) {
+      setRevisando(true);
+      const problema = await revisarRegistroBeta(codigo, 'provider', aE164(telefono)!);
+      setRevisando(false);
+      if (problema) return setErrores({ [problema.campo]: problema.texto });
+    }
 
     actualizarFlujo({
       registro: {
@@ -51,6 +62,7 @@ export default function AltaTusDatos() {
         rol: 'provider',
         anos: nAnos,
         foto,
+        codigo: MODO_BETA ? codigo : undefined,
       },
     });
     router.push('/register-password');
@@ -60,13 +72,19 @@ export default function AltaTusDatos() {
     <Screen
       header={<EncabezadoAlta paso={1} />}
       footer={
-        <BottomBar helper="Te enviaremos un código por SMS para verificar tu número.">
-          <Button onPress={continuar}>Continuar</Button>
+        <BottomBar helper={MODO_BETA ? 'Después crearás tu contraseña.' : 'Te enviaremos un código por SMS para verificar tu número.'}>
+          <Button onPress={continuar} loading={revisando}>Continuar</Button>
         </BottomBar>
       }
     >
       <Title subtitle="Así te verán los clientes. Tu teléfono y tu correo no aparecen en tu perfil.">Crea tu perfil de prestador</Title>
       <FotoPerfil uri={foto?.uri} onFoto={setFoto} />
+      {errores.general ? <Note tone="error">{errores.general}</Note> : null}
+      {MODO_BETA ? (
+        <TextField label="Código de invitación" icon={KeyRound} value={codigo}
+          onChangeText={(t) => { setCodigo(formatoCodigo(t)); limpiar('codigo'); }} error={errores.codigo}
+          autoCapitalize="characters" autoCorrect={false} placeholder="OFI-7KQ2MX" testID="codigo" />
+      ) : null}
 
       <TextField label="Nombre(s)" value={nombre} onChangeText={(t) => { setNombre(t); limpiar('nombre'); }} error={errores.nombre}
         autoCapitalize="words" textContentType="givenName" autoComplete="given-name" testID="nombre" />

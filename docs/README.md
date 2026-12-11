@@ -22,6 +22,8 @@ Esta carpeta es la documentación del proyecto. Vive junto al código para que c
 | 12 | [Chat y notificaciones](12-chat-y-notificaciones.md) | A3.2–A3.3 y B9–B9.3: chat con fotos, video, voz y ubicación; notificaciones push y cómo activarlas |
 | 13 | [IA: búsqueda y asistente](13-ia-busqueda-y-asistente.md) | Búsqueda en lenguaje natural (Voyage + pgvector), asistente de solicitud (Claude), modo demo y llaves |
 | 14 | [Moderación y ayuda para cotizar](14-moderacion-y-ayuda-para-cotizar.md) | Datos de contacto tapados en el chat, moderación con IA (cola y revisión en Studio), ayuda para cotizar del prestador |
+| 15 | [Beta 1](15-beta.md) | Sprint 6: invitaciones, PIN de inicio y cierre, pago registrado, reportes, Supabase en la nube gratis, APK, web para iPhone, tareas del equipo, métricas y respaldos |
+| — | [Legal (borradores)](legal/) | Aviso de privacidad y Términos de la beta |
 
 ## Las reglas en una línea
 

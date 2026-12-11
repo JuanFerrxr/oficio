@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from 'react';
 import { AppBar, Avatar, Badge, ListGroup, ListRow, Note, Screen } from '@/components/ui';
 import { abrirLegal } from '@/features/auth/legal';
+import { MODO_BETA, abrirSoporte } from '@/features/beta';
 import { useSession } from '@/features/auth/session';
 import { ESTADO_VERIFICACION, useAlta } from '@/features/prestador/alta';
 import { hhmm, resumenDias } from '@/features/prestador/horario';
@@ -81,9 +82,9 @@ export default function PerfilPrestador() {
           <ListRow icon={Bell} title="Notificaciones"
             onPress={() => router.push('/notificaciones')} />
           <ListRow icon={Lock} title="Privacidad y datos"
-            onPress={() => proximamente('B8', 'Privacidad y datos', 'Descarga o corrige tus datos personales (derechos ARCO).', '4')} />
+            onPress={() => (MODO_BETA ? abrirLegal('aviso') : proximamente('B8', 'Privacidad y datos', 'Descarga o corrige tus datos personales (derechos ARCO).', '4'))} />
           <ListRow icon={CircleHelp} title="Ayuda y soporte"
-            onPress={() => proximamente('B8', 'Ayuda y soporte', 'Preguntas frecuentes y contacto con Oficio.', '4')} />
+            onPress={() => { if (!(MODO_BETA && abrirSoporte('Hola, soy de la beta de Oficio y necesito ayuda con: '))) proximamente('B8', 'Ayuda y soporte', 'Preguntas frecuentes y contacto con Oficio.', '4'); }} />
           <ListRow icon={FileText} title="Términos para prestadores" last onPress={() => abrirLegal('terminos-prestador')} />
         </ListGroup>
       </View>

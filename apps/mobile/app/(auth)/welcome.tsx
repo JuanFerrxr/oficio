@@ -2,7 +2,8 @@ import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Baby, Droplet, Paintbrush, Wrench, Zap, type LucideIcon } from 'lucide-react-native';
-import { Button, Logo } from '@/components/ui';
+import { Badge, Button, Logo } from '@/components/ui';
+import { MODO_BETA, NOMBRE_BETA } from '@/features/beta';
 import { colors } from '@/theme/colors';
 
 // A1 · Bienvenida. Se elige el rol desde el inicio para no mezclar flujos; la cuenta es la misma
@@ -19,7 +20,10 @@ export default function Bienvenida() {
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom', 'left', 'right']}>
       <View className="flex-1 justify-between px-5 pb-4 pt-10">
         <View className="gap-4">
-          <Logo />
+          <View className="flex-row items-center justify-between">
+            <Logo />
+            {MODO_BETA ? <Badge tone="primary">{NOMBRE_BETA}</Badge> : null}
+          </View>
           <Text className="font-display-extrabold text-3xl text-foreground">
             Encuentra a quien sabe hacerlo, cerca de ti.
           </Text>
@@ -45,6 +49,9 @@ export default function Bienvenida() {
           <Button variant="secondary" onPress={() => router.push('/provider-signup')}>
             Ofrezco mis servicios
           </Button>
+          {MODO_BETA ? (
+            <Text className="text-center font-sans text-xs text-muted-foreground">Por ahora Oficio es solo por invitación: necesitas tu código.</Text>
+          ) : null}
           <View className="items-center gap-2 py-1">
             <Pressable onPress={() => router.push('/login')} hitSlop={8}>
               <Text className="font-sans text-sm text-muted-foreground">

@@ -84,9 +84,13 @@ await api(mariana.token, `/requests/${req.id}/confirm`);
 ({ data: pv } = await rogelio.db.from('provider_request_view').select('*').eq('id', req.id).single());
 check(!!cv.provider_phone && !!pv.client_phone && !!pv.street, 'Al confirmar, ambos ven el teléfono y Rogelio la dirección');
 
-await api(rogelio.token, `/requests/${req.id}/start`);
-await api(mariana.token, `/requests/${req.id}/complete`);
-ok('Trabajo iniciado y terminado');
+// Sprint 6 · PIN de inicio y de cierre: Mariana los ve en su seguimiento y se los dicta a Rogelio
+const pin = async () => (await mariana.db.rpc('seguimiento_solicitud', { p_request_id: req.id })).data?.pin as string;
+const sinPin = await fetch(`${API}/requests/${req.id}/start`, { method: 'POST', headers: { Authorization: `Bearer ${rogelio.token}`, 'Content-Type': 'application/json' }, body: '{}' });
+check(sinPin.status === 403, 'Sin PIN, Rogelio no puede iniciar');
+await api(rogelio.token, `/requests/${req.id}/start`, { pin: await pin() });
+await api(rogelio.token, `/requests/${req.id}/complete`, { pin: await pin() });
+ok('Trabajo iniciado y terminado con PIN');
 
 const { data: events } = await mariana.db.from('request_events').select('from_status,to_status').eq('request_id', req.id).order('id');
 check(events?.length === 4, 'El historial tiene las 4 transiciones');

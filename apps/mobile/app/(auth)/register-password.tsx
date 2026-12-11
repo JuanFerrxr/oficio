@@ -5,12 +5,16 @@ import { AppBar, BottomBar, Button, Note, ProgressBar, Screen, TextLink, Title }
 import { CamposContrasena } from '@/components/auth/CamposContrasena';
 import { esValida } from '@/features/auth/contrasena';
 import { mensajeDeError } from '@/features/auth/errores';
-import { nombreCompleto, useFlujo, VERSION_TERMINOS } from '@/features/auth/flujo';
+import { actualizarFlujo, nombreCompleto, useFlujo, VERSION_TERMINOS, type Registro } from '@/features/auth/flujo';
+import { prepararPrestador } from '@/features/auth/prestador';
+import { MODO_BETA } from '@/features/beta';
 import { PASO_REGISTRO, TEXTOS_REGISTRO } from '@/features/auth/pasos';
 import { supabase } from '@/lib/supabase';
 
 // A1.2 · Crea una contraseña (Paso 2 de 4; para el prestador B0.1b, Paso 1 de 5). Aquí se crea la cuenta en Supabase con teléfono y
 // contraseña; Supabase manda el SMS del paso 3. El correo se agrega en el paso 4.
+// Beta (Sprint 6): la cuenta se crea con correo y contraseña, sin SMS ni código de correo. El
+// teléfono y el código de invitación van como datos; la base revisa el código y lo marca como usado.
 export default function CreaContrasena() {
   const { registro } = useFlujo();
   const [contrasena, setContrasena] = useState('');
@@ -24,11 +28,61 @@ export default function CreaContrasena() {
   const lista = esValida(contrasena) && contrasena === confirmacion;
   const { paso, total } = PASO_REGISTRO[registro.rol].contrasena;
 
+  async function continuarBeta(r: Registro) {
+    // Prestador: que la app no salte a Inicio en cuanto se abra la sesión; falta preparar su perfil
+    if (r.rol === 'provider') actualizarFlujo({ pendiente: 'registro' });
+    const { data, error } = await supabase.auth.signUp({
+      email: r.correo,
+      password: contrasena,
+      options: {
+        data: {
+          full_name: nombreCompleto(r),
+          accepted_terms: true,
+          terms_version: VERSION_TERMINOS,
+          intended_role: r.rol,
+          telefono: r.telefono,
+          codigo_invitacion: r.codigo,
+        },
+      },
+    });
+    if (error) {
+      setEnviando(false);
+      actualizarFlujo({ pendiente: null });
+      if (error.code === 'user_already_exists' || error.code === 'email_exists') return setYaExiste(true);
+      // La base rechazó el registro (código ya usado entre que se revisó y ahora, por ejemplo)
+      if (error.status === 500 || /database error/i.test(error.message)) {
+        return setError('No pudimos crear tu cuenta con ese código de invitación. Regresa y revísalo, o pide uno nuevo al equipo.');
+      }
+      return setError(mensajeDeError(error));
+    }
+    if (data.user && data.user.identities?.length === 0) {
+      setEnviando(false);
+      actualizarFlujo({ pendiente: null });
+      return setYaExiste(true);
+    }
+    let uid = data.session?.user.id;
+    if (!data.session) {
+      // Si Supabase todavía pide confirmar el correo, la base ya lo confirmó (beta): se entra directo
+      const entrada = await supabase.auth.signInWithPassword({ email: r.correo, password: contrasena });
+      if (entrada.error) {
+        actualizarFlujo({ pendiente: null });
+        setEnviando(false);
+        return setError('Tu cuenta se creó, pero no pudimos entrar. Ve a "Entrar" con tu correo y contraseña.');
+      }
+      uid = entrada.data.user.id;
+    }
+    if (r.rol === 'provider' && uid) await prepararPrestador(r, uid);
+    actualizarFlujo({ pendiente: null });
+    setEnviando(false);
+    // Con la sesión abierta, app/_layout manda a Inicio (o a B1 si es prestador)
+  }
+
   async function continuar() {
     if (!registro || !lista) return;
     setEnviando(true);
     setError(null);
     setYaExiste(false);
+    if (MODO_BETA) return continuarBeta(registro);
     const { data, error } = await supabase.auth.signUp({
       phone: registro.telefono,
       password: contrasena,
@@ -63,7 +117,7 @@ export default function CreaContrasena() {
         </>
       }
       footer={
-        <BottomBar helper="Después verificaremos tu teléfono y tu correo.">
+        <BottomBar helper={MODO_BETA ? 'Con esto queda lista tu cuenta.' : 'Después verificaremos tu teléfono y tu correo.'}>
           <Button onPress={continuar} disabled={!lista} loading={enviando}>Continuar</Button>
         </BottomBar>
       }
@@ -72,7 +126,7 @@ export default function CreaContrasena() {
       {yaExiste ? (
         <Note tone="warning">
           <Text>
-            Ese teléfono ya tiene una cuenta. <TextLink onPress={() => router.replace('/login')}>Entra</TextLink> o{' '}
+            {MODO_BETA ? 'Ese correo ya tiene una cuenta.' : 'Ese teléfono ya tiene una cuenta.'} <TextLink onPress={() => router.replace('/login')}>Entra</TextLink> o{' '}
             <TextLink onPress={() => router.replace('/forgot')}>recupera tu contraseña</TextLink>.
           </Text>
         </Note>

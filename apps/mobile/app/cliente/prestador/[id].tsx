@@ -131,6 +131,12 @@ export default function PerfilDelPrestador() {
           {pagos.map((m, i) => <ListRow key={m} title={PAGO_DETALLE[m].titulo} value={PAGO_DETALLE[m].detalle(nombre)} chevron={false} last={i === pagos.length - 1} />)}
         </ListGroup>
       </View>
+
+      {esYo ? null : (
+        <Pressable onPress={() => router.push({ pathname: '/reportar', params: { target: p.id, nombre } })} className="items-center py-2" accessibilityRole="button" testID="reportar-perfil">
+          <Text className="font-sans text-sm text-muted-foreground">{`Reportar a ${nombre}`}</Text>
+        </Pressable>
+      )}
     </Screen>
   );
 }
