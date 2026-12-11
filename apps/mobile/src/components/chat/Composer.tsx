@@ -3,8 +3,8 @@ import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'reac
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { Camera, Image as ImageIcon, MapPin, Mic, Plus, Send, Square, Trash2, Video } from 'lucide-react-native';
-import { duracion } from '@/features/chat/chat';
+import { Camera, Image as ImageIcon, MapPin, Mic, Plus, Send, ShieldCheck, Square, Trash2, Video } from 'lucide-react-native';
+import { duracion, pareceDatoDeContacto } from '@/features/chat/chat';
 import { colors } from '@/theme/colors';
 
 // Figma: ChatComposer · "Escribe un mensaje…". Con texto: enviar. Sin texto: micrófono (nota de
@@ -14,10 +14,16 @@ export type Adjunto =
   | { tipo: 'image' | 'video' | 'audio'; uri: string; mime: string; segundos?: number }
   | { tipo: 'location'; lat: number; lng: number; direccion?: string };
 
-type Props = { onTexto: (t: string) => Promise<boolean>; onAdjunto: (a: Adjunto) => Promise<boolean>; onAviso: (t: string) => void };
+type Props = {
+  onTexto: (t: string) => Promise<boolean>;
+  onAdjunto: (a: Adjunto) => Promise<boolean>;
+  onAviso: (t: string) => void;
+  /** Sprint 5B · antes de confirmar la cita, avisa que los teléfonos y correos se van a tapar */
+  taparDatos?: boolean;
+};
 const MAX_VOZ = 120;
 
-export function Composer({ onTexto, onAdjunto, onAviso }: Props) {
+export function Composer({ onTexto, onAdjunto, onAviso, taparDatos }: Props) {
   const [texto, setTexto] = useState('');
   const [menu, setMenu] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -116,8 +122,16 @@ export function Composer({ onTexto, onAdjunto, onAviso }: Props) {
     );
   }
 
+  const avisoDatos = taparDatos && pareceDatoDeContacto(texto);
   return (
-    <View className="flex-row items-end gap-2 border-t border-border bg-card px-3 py-2.5">
+    <View className="border-t border-border bg-card">
+    {avisoDatos ? (
+      <View className="flex-row items-center gap-2 px-4 pt-2" testID="aviso-datos">
+        <ShieldCheck size={14} color={colors.warning} />
+        <Text className="flex-1 font-sans text-xs text-muted-foreground">Ocultaremos teléfonos y correos: se comparten cuando el cliente confirma la cita.</Text>
+      </View>
+    ) : null}
+    <View className="flex-row items-end gap-2 px-3 py-2.5">
       <Pressable onPress={() => setMenu(true)} accessibilityLabel="Adjuntar" testID="adjuntar" className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
         <Plus size={22} color={colors.primary} />
       </Pressable>
@@ -154,6 +168,7 @@ export function Composer({ onTexto, onAdjunto, onAviso }: Props) {
           </View>
         </Pressable>
       </Modal>
+    </View>
     </View>
   );
 }

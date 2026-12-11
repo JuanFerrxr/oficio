@@ -8,7 +8,7 @@ import { Composer, type Adjunto } from '@/components/chat/Composer';
 import { MensajeChat, SeparadorDia, abrirMapa } from '@/components/chat/Mensajes';
 import { useSession } from '@/features/auth/session';
 import { fijarChatAbierto } from '@/features/avisos/estado';
-import { enviar, useConversacion, type Mensaje } from '@/features/chat/chat';
+import { enviar, seTapanDatos, useConversacion, type Mensaje } from '@/features/chat/chat';
 import { diaRelativo, hora, isoDe, pesos } from '@/features/cliente/formato';
 import { colors } from '@/theme/colors';
 
@@ -58,9 +58,16 @@ export default function Conversacion() {
     return true;
   }
 
+  // Si se abrió el chat directo (un aviso o recargar la página en la web) no hay pantalla atrás:
+  // se regresa a la lista de Mensajes que corresponde
+  function regresar() {
+    if (router.canGoBack()) return router.back();
+    router.replace(info?.rol === 'prestador' ? '/prestador/messages' : '/messages');
+  }
+
   const encabezado = (
     <View className="flex-row items-center gap-3 border-b border-border bg-card px-4 py-2.5">
-      <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Regresar"><ChevronLeft size={24} color={colors.foreground} /></Pressable>
+      <Pressable onPress={regresar} hitSlop={12} accessibilityLabel="Regresar"><ChevronLeft size={24} color={colors.foreground} /></Pressable>
       {info ? (
         <>
           <Avatar name={info.otro_nombre} id={info.otro_id} uri={info.otro_avatar} />
@@ -130,7 +137,7 @@ export default function Conversacion() {
 
         {aviso ? <View className="px-4 pb-2"><Note tone="error">{aviso}</Note></View> : null}
         {info.abierto ? (
-          <Composer onTexto={mandarTexto} onAdjunto={mandarAdjunto} onAviso={setAviso} />
+          <Composer onTexto={mandarTexto} onAdjunto={mandarAdjunto} onAviso={setAviso} taparDatos={seTapanDatos(info.status)} />
         ) : (
           <View className="border-t border-border bg-card px-4 py-3">
             <Text className="text-center font-sans text-sm text-muted-foreground" testID="chat-cerrado">

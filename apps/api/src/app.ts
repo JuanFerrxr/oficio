@@ -10,7 +10,7 @@ export const app = new Hono();
 if (process.env.NODE_ENV !== 'test') app.use('*', logger());
 app.use('*', cors()); // la app móvil no lo necesita; sirve si pruebas desde la versión web
 
-app.get('/health', (c) => c.json({ ok: true, service: 'oficio-api', version: '0.3.0' }));
+app.get('/health', (c) => c.json({ ok: true, service: 'oficio-api', version: '0.4.0' }));
 app.route('/requests', requests);
 app.route('/jobs', jobs);
 app.route('/ia', ia);

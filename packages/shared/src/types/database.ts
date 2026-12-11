@@ -215,14 +215,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string | null,"created_at": string,"duration_s": number | null,"id": string,"lat": number | null,"lng": number | null,"media_url": string | null,"read_at": string | null,"request_id": string,"sender_id": string,"type": Database["public"]['Enums']["message_type"]
+                    "body": string | null,"created_at": string,"datos_ocultos": boolean,"duration_s": number | null,"id": string,"lat": number | null,"lng": number | null,"media_url": string | null,"oculto_at": string | null,"read_at": string | null,"request_id": string,"sender_id": string,"type": Database["public"]['Enums']["message_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string | null,"created_at"?: string,"duration_s"?: number | null,"id"?: string,"lat"?: number | null,"lng"?: number | null,"media_url"?: string | null,"read_at"?: string | null,"request_id": string,"sender_id": string,"type"?: Database["public"]['Enums']["message_type"]
+                    "body"?: string | null,"created_at"?: string,"datos_ocultos"?: boolean,"duration_s"?: number | null,"id"?: string,"lat"?: number | null,"lng"?: number | null,"media_url"?: string | null,"oculto_at"?: string | null,"read_at"?: string | null,"request_id": string,"sender_id": string,"type"?: Database["public"]['Enums']["message_type"]
                   }
                   Update: {
-                    "body"?: string | null,"created_at"?: string,"duration_s"?: number | null,"id"?: string,"lat"?: number | null,"lng"?: number | null,"media_url"?: string | null,"read_at"?: string | null,"request_id"?: string,"sender_id"?: string,"type"?: Database["public"]['Enums']["message_type"]
+                    "body"?: string | null,"created_at"?: string,"datos_ocultos"?: boolean,"duration_s"?: number | null,"id"?: string,"lat"?: number | null,"lng"?: number | null,"media_url"?: string | null,"oculto_at"?: string | null,"read_at"?: string | null,"request_id"?: string,"sender_id"?: string,"type"?: Database["public"]['Enums']["message_type"]
                   }
                   Relationships: [
                     {
@@ -252,6 +252,32 @@ isOneToOne: false
     },{
       foreignKeyName: "messages_sender_id_fkey"
       columns: ["sender_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moderacion": {
+                  Row: {
+                    "autor_id": string | null,"categoria": string | null,"creado_at": string,"decidido_at": string | null,"decidido_por": string | null,"decision": string | null,"error": string | null,"estado": string,"id": number,"intentos": number,"modo": string | null,"motivo": string | null,"ref": string,"revisado_at": string | null,"tipo": string,"tomado_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "autor_id"?: string | null,"categoria"?: string | null,"creado_at"?: string,"decidido_at"?: string | null,"decidido_por"?: string | null,"decision"?: string | null,"error"?: string | null,"estado"?: string,"id"?: never,"intentos"?: number,"modo"?: string | null,"motivo"?: string | null,"ref": string,"revisado_at"?: string | null,"tipo": string,"tomado_at"?: string | null
+                  }
+                  Update: {
+                    "autor_id"?: string | null,"categoria"?: string | null,"creado_at"?: string,"decidido_at"?: string | null,"decidido_por"?: string | null,"decision"?: string | null,"error"?: string | null,"estado"?: string,"id"?: never,"intentos"?: number,"modo"?: string | null,"motivo"?: string | null,"ref"?: string,"revisado_at"?: string | null,"tipo"?: string,"tomado_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderacion_autor_id_fkey"
+      columns: ["autor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderacion_autor_id_fkey"
+      columns: ["autor_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
@@ -531,14 +557,14 @@ isOneToOne: false
                   ]
                 },"request_media": {
                   Row: {
-                    "duration_s": number | null,"id": string,"kind": Database["public"]['Enums']["media_kind"],"request_id": string,"sort_order": number,"storage_path": string
+                    "duration_s": number | null,"id": string,"kind": Database["public"]['Enums']["media_kind"],"oculto_at": string | null,"request_id": string,"sort_order": number,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "duration_s"?: number | null,"id"?: string,"kind": Database["public"]['Enums']["media_kind"],"request_id": string,"sort_order"?: number,"storage_path": string
+                    "duration_s"?: number | null,"id"?: string,"kind": Database["public"]['Enums']["media_kind"],"oculto_at"?: string | null,"request_id": string,"sort_order"?: number,"storage_path": string
                   }
                   Update: {
-                    "duration_s"?: number | null,"id"?: string,"kind"?: Database["public"]['Enums']["media_kind"],"request_id"?: string,"sort_order"?: number,"storage_path"?: string
+                    "duration_s"?: number | null,"id"?: string,"kind"?: Database["public"]['Enums']["media_kind"],"oculto_at"?: string | null,"request_id"?: string,"sort_order"?: number,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -563,14 +589,14 @@ isOneToOne: false
                   ]
                 },"review_media": {
                   Row: {
-                    "id": string,"review_id": string,"sort_order": number,"storage_path": string
+                    "id": string,"oculto_at": string | null,"review_id": string,"sort_order": number,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"review_id": string,"sort_order"?: number,"storage_path": string
+                    "id"?: string,"oculto_at"?: string | null,"review_id": string,"sort_order"?: number,"storage_path": string
                   }
                   Update: {
-                    "id"?: string,"review_id"?: string,"sort_order"?: number,"storage_path"?: string
+                    "id"?: string,"oculto_at"?: string | null,"review_id"?: string,"sort_order"?: number,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -583,14 +609,14 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "comment": string | null,"created_at": string,"id": string,"is_public": boolean,"rating": number,"request_id": string,"reviewee_id": string,"reviewer_id": string,"tags": (string)[]
+                    "comentario_oculto_at": string | null,"comment": string | null,"created_at": string,"id": string,"is_public": boolean,"rating": number,"request_id": string,"reviewee_id": string,"reviewer_id": string,"tags": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "comment"?: string | null,"created_at"?: string,"id"?: string,"is_public"?: boolean,"rating": number,"request_id": string,"reviewee_id": string,"reviewer_id": string,"tags"?: (string)[]
+                    "comentario_oculto_at"?: string | null,"comment"?: string | null,"created_at"?: string,"id"?: string,"is_public"?: boolean,"rating": number,"request_id": string,"reviewee_id": string,"reviewer_id": string,"tags"?: (string)[]
                   }
                   Update: {
-                    "comment"?: string | null,"created_at"?: string,"id"?: string,"is_public"?: boolean,"rating"?: number,"request_id"?: string,"reviewee_id"?: string,"reviewer_id"?: string,"tags"?: (string)[]
+                    "comentario_oculto_at"?: string | null,"comment"?: string | null,"created_at"?: string,"id"?: string,"is_public"?: boolean,"rating"?: number,"request_id"?: string,"reviewee_id"?: string,"reviewer_id"?: string,"tags"?: (string)[]
                   }
                   Relationships: [
                     {
@@ -756,6 +782,14 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"moderacion_revision": {
+                  Row: {
+                    "archivo": string | null,"autor": string | null,"categoria": string | null,"id": number | null,"modo": string | null,"motivo": string | null,"oculto_at": string | null,"texto": string | null,"tipo": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
                 },"provider_request_view": {
                   Row: {
                     "client_phone": string | null,"description": string | null,"id": string | null,"municipality": string | null,"neighborhood": string | null,"preferred_dates": (string)[] | null,"preferred_payment_methods": (Database["public"]['Enums']["payment_method"])[] | null,"status": Database["public"]['Enums']["request_status"] | null,"street": string | null,"time_windows": (string)[] | null,"urgency": Database["public"]['Enums']["urgency_level"] | null
@@ -849,6 +883,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"encolar_moderacion":
+{ Args: { "p_autor": string,"p_ref": string,"p_tipo": string }; Returns: undefined
+                           },
 "enviar_a_revision":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["verification_status"]
                            },
@@ -951,8 +988,25 @@ isOneToOne: false
               "cancelled_by": string,"categoria": string,"created_at": string,"decline_reason": string,"description": string,"direccion": string,"expires_at": string,"final_price_mxn": number,"id": string,"mi_calificacion": number,"nota_estado": string,"preferred_dates": (string)[],"provider_avatar": string,"provider_id": string,"provider_name": string,"quoted_price_mxn": number,"scheduled_at": string,"servicio": string,"status": Database["public"]['Enums']["request_status"],"time_windows": (string)[],"updated_at": string,"urgency": Database["public"]['Enums']["urgency_level"],"viewed_at": string
             }[]
                            },
+"moderacion_error":
+{ Args: { "p_error": string,"p_id": number }; Returns: undefined
+                           },
+"moderacion_pendientes":
+{ Args: { "p_limite"?: number }; Returns: {
+              "bucket": string,"id": number,"ruta": string,"texto": string,"tipo": string
+            }[]
+                           },
+"moderacion_resolver":
+{ Args: { "p_decision": string,"p_id": number }; Returns: string
+                           },
+"moderacion_resultado":
+{ Args: { "p_categoria"?: string,"p_id": number,"p_modo"?: string,"p_motivo"?: string,"p_permitido": boolean }; Returns: string
+                           },
 "nombre_corto":
 { Args: { "p_user": string }; Returns: string
+                           },
+"ocultar_datos_contacto":
+{ Args: { "p_texto": string }; Returns: string
                            },
 "ocurrencias_bloqueos":
 { Args: { "p_desde": string,"p_hasta": string,"p_provider": string }; Returns: {
@@ -1008,7 +1062,7 @@ isOneToOne: false
                            },
 "resenas_prestador":
 { Args: { "p_limit"?: number,"p_provider": string }; Returns: {
-              "autor": string,"autor_avatar": string,"comment": string,"created_at": string,"fotos": (string)[],"id": string,"rating": number,"servicio": string,"tags": (string)[]
+              "autor": string,"autor_avatar": string,"comment": string,"created_at": string,"en_revision": boolean,"fotos": (string)[],"id": string,"rating": number,"servicio": string,"tags": (string)[]
             }[]
                            },
 "resumen_resenas":

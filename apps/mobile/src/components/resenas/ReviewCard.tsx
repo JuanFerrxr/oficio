@@ -17,6 +17,11 @@ export function ReviewCard({ r, onFoto }: { r: Resena; onFoto?: (url: string) =>
         <Estrellas valor={r.rating} />
       </View>
       {r.comment ? <Text className="font-sans text-sm text-foreground">{r.comment}</Text> : null}
+      {r.en_revision ? (
+        <Text className="font-sans text-xs italic text-muted-foreground" testID="resena-en-revision">
+          {r.comment ? 'Oculto para los demás mientras lo revisamos.' : 'Parte de esta reseña está en revisión.'}
+        </Text>
+      ) : null}
       {r.tags?.length ? <Text className="font-sans-semibold text-xs text-primary">{r.tags.map(etiqueta).join(' · ')}</Text> : null}
       {r.fotos?.length ? (
         <View className="flex-row gap-2">

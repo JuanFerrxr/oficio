@@ -145,6 +145,12 @@ jobs:
         working-directory: apps/api
         run: npm run ia
 
+      # Sprint 5B: moderación (datos de contacto, cola con IA, revisión) y ayuda para cotizar,
+      # con un Claude de mentira. 39 comprobaciones
+      - name: Comprobar moderación y ayuda para cotizar
+        working-directory: apps/api
+        run: npm run moderacion
+
       # Las mismas 16 comprobaciones que corriste en el paso 9
       - name: Arrancar la API y recorrer el flujo completo
         working-directory: apps/api
