@@ -2,65 +2,73 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { requireUser, type AuthVars } from '../middleware/auth.js';
-import { notify } from '../services/push.js';
 
-// Cada ruta llama a la función transition_request de la base. La base decide si la
-// transición es válida y quién puede hacerla; la API agrega lo que la base no puede
-// hacer: avisar al otro participante con una notificación push.
+// Cada ruta llama a una función de la base. La base decide si la transición es válida y
+// quién puede hacerla, y desde el Sprint 4B también deja el aviso para el otro participante.
+// La app ya no usa estas rutas (habla directo con la base); quedan para integraciones.
 export const requests = new Hono<{ Variables: AuthVars }>();
 requests.use('*', requireUser);
 
 type Status = 'accepted' | 'declined' | 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 type Row = { id: string; client_id: string; provider_id: string; status: string };
 
-const PUSH: Record<Status, { to: 'client' | 'provider'; title: string; body: string }> = {
-  accepted:    { to: 'client',   title: 'Tienes una cotización', body: 'El prestador aceptó y propuso precio y hora. Confírmala.' },
-  declined:    { to: 'client',   title: 'Solicitud rechazada',   body: 'El prestador no puede atenderte. Te sugerimos otros cerca.' },
-  scheduled:   { to: 'provider', title: 'Cita confirmada',       body: 'El cliente confirmó. Ya puedes ver la dirección y su teléfono.' },
-  in_progress: { to: 'client',   title: 'Trabajo iniciado',      body: 'El prestador marcó que empezó el trabajo.' },
-  completed:   { to: 'provider', title: 'Trabajo terminado',     body: 'El cliente confirmó el término. ¡Califícalo!' },
-  cancelled:   { to: 'provider', title: 'Solicitud cancelada',   body: 'La solicitud se canceló.' },
-};
-
-async function move(c: any, to: Status, args: Record<string, unknown> = {}) {
+async function move(c: any, to: Status, args: Record<string, unknown> = {}, fn = 'transition_request') {
   const db = c.get('db');
-  const { data, error } = await db.rpc('transition_request', { p_request_id: c.req.param('id'), p_to: to, ...args });
+  const params = fn === 'transition_request' ? { p_request_id: c.req.param('id'), p_to: to, ...args } : { p_request_id: c.req.param('id'), ...args };
+  const { data, error } = await db.rpc(fn, params);
   if (error) {
     // Los errores de la base ya vienen en español (ver transition_request)
     const status = error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 400;
     return c.json({ error: error.message }, status);
   }
-  const row = data as Row;
-  const me = c.get('user').id;
-  const p = PUSH[to];
-  // En cancelación se avisa a quien NO canceló
-  const target = to === 'cancelled' ? (me === row.client_id ? row.provider_id : row.client_id)
-                                    : (p.to === 'client' ? row.client_id : row.provider_id);
-  await notify(target, p.title, p.body, { requestId: row.id, status: to });
-  return c.json({ request: row });
+  // El aviso al otro participante lo deja la base (tabla avisos) y lo manda el envío de avisos
+  return c.json({ request: data as Row });
 }
 
-// B5 · el prestador acepta con precio y hora
+// B5 · el prestador acepta con precio, hora y mensaje (el mensaje lo guarda la base en el chat)
 requests.post('/:id/accept',
   zValidator('json', z.object({
-    quotedPrice: z.number().nonnegative().max(100000),
+    quotedPrice: z.number().positive().max(100000),
     scheduledAt: z.iso.datetime({ offset: true }),
-    message: z.string().max(1000).optional(),
+    message: z.string().max(500).optional(),
   })),
-  async (c) => {
+  (c) => {
     const body = c.req.valid('json');
-    const res = await move(c, 'accepted', { p_quoted_price: body.quotedPrice, p_scheduled_at: body.scheduledAt, p_note: body.message ?? null });
-    if (res.status === 200 && body.message) {
-      const db = c.get('db');
-      await db.from('messages').insert({ request_id: c.req.param('id'), sender_id: c.get('user').id, body: body.message });
-    }
-    return res;
+    return move(c, 'accepted', { p_precio: body.quotedPrice, p_hora: body.scheduledAt, p_mensaje: body.message ?? null }, 'cotizar_solicitud');
   });
 
-requests.post('/:id/decline',  (c) => move(c, 'declined'));
+// B4 · rechazar con motivo
+requests.post('/:id/decline',
+  zValidator('json', z.object({
+    reason: z.enum(['sin_disponibilidad', 'fuera_de_zona', 'no_lo_hago', 'otro']),
+    note: z.string().max(300).optional(),
+  })),
+  (c) => {
+    const { reason, note } = c.req.valid('json');
+    return move(c, 'declined', { p_motivo: reason, p_nota: note ?? null }, 'rechazar_solicitud');
+  });
 requests.post('/:id/confirm',  (c) => move(c, 'scheduled'));   // A7 · cliente confirma la cita
-requests.post('/:id/start',    (c) => move(c, 'in_progress'));
-requests.post('/:id/complete', (c) => move(c, 'completed'));
+// Sprint 6 · El prestador inicia y termina con el PIN que le da el cliente. Sin PIN, quien llama
+// es el cliente ("ya llegó" / "ya terminó"), que es el respaldo si el prestador no puede.
+const conPin = z.object({ pin: z.string().regex(/^\d{4}$/).optional() });
+async function pinOMover(c: any, to: 'in_progress' | 'completed') {
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = conPin.safeParse(body);
+  if (!parsed.success) return c.json({ error: 'El PIN son 4 dígitos' }, 400);
+  if (!parsed.data.pin) return move(c, to);
+  const fn = to === 'in_progress' ? 'iniciar_trabajo' : 'terminar_trabajo';
+  const { data, error } = await c.get('db').rpc(fn, { p_request_id: c.req.param('id'), p_pin: parsed.data.pin });
+  if (error) return c.json({ error: error.message }, error.code === 'P0002' ? 404 : 400);
+  const r = data as { ok: boolean; motivo?: string; intentos_restantes?: number; status?: string };
+  if (!r.ok) {
+    const msg = r.motivo === 'bloqueado' ? 'El PIN se bloqueó por intentos fallidos; el cliente puede marcarlo en su app'
+      : r.motivo === 'estado' ? 'La cita ya no está en ese paso' : `PIN incorrecto (quedan ${r.intentos_restantes})`;
+    return c.json({ error: msg, motivo: r.motivo }, r.motivo === 'estado' ? 409 : 400);
+  }
+  return c.json({ status: r.status });
+}
+requests.post('/:id/start',    (c) => pinOMover(c, 'in_progress'));
+requests.post('/:id/complete', (c) => pinOMover(c, 'completed'));
 
 // A7.1 · cancelar con motivo
 requests.post('/:id/cancel',
