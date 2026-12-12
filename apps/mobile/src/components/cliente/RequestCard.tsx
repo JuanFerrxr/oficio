@@ -34,7 +34,7 @@ type Props = {
 
 export function RequestCard({ servicio, prestador, detalle, nota, descripcion, estado, onPress, children }: Props) {
   const b = BADGE[estado];
-  const contenido = (
+  const datos = (
     <>
       <View className="flex-row items-start justify-between gap-2">
         <Text className="flex-1 font-sans-bold text-base text-foreground">{servicio}</Text>
@@ -44,15 +44,24 @@ export function RequestCard({ servicio, prestador, detalle, nota, descripcion, e
       {descripcion ? <Text numberOfLines={1} className="font-sans text-sm italic text-muted-foreground">{`“${descripcion}”`}</Text> : null}
       <Text className="font-sans-semibold text-sm text-foreground">{detalle}</Text>
       {nota ? <Text className="font-sans text-sm text-muted-foreground">{nota}</Text> : null}
-      {children}
     </>
   );
   const clase = 'gap-2 rounded-2xl border border-border bg-card p-4';
   // Sin onPress es una vista normal: un Pressable deshabilitado también deshabilitaría los botones de adentro
-  if (!onPress) return <View className={clase} testID="tarjeta-solicitud">{contenido}</View>;
+  if (!onPress) return <View className={clase} testID="tarjeta-solicitud">{datos}{children}</View>;
+  // Con botones adentro (Iniciar trabajo, Confirmar…), solo la parte de los datos abre el detalle.
+  // Un botón dentro de otro rompe la versión web (en HTML un <button> no puede ir dentro de otro).
+  if (children) {
+    return (
+      <View className={clase}>
+        <Pressable onPress={onPress} accessibilityRole="button" className="gap-2 active:opacity-90" testID="tarjeta-solicitud">{datos}</Pressable>
+        {children}
+      </View>
+    );
+  }
   return (
     <Pressable onPress={onPress} accessibilityRole="button" className={`${clase} active:opacity-90`} testID="tarjeta-solicitud">
-      {contenido}
+      {datos}
     </Pressable>
   );
 }
